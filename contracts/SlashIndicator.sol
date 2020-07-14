@@ -45,6 +45,13 @@ contract SlashIndicator is ISlashIndicator,System,IParamSubscriber, IApplication
     previousHeight = block.number;
   }
 
+  modifier onlyZeroPrice() {
+    
+    require(tx.gasprice == 0 , "gasprice is not zero");
+    
+    _;
+  }
+
   function init() external onlyNotInit{
     misdemeanorThreshold = MISDEMEANOR_THRESHOLD;
     felonyThreshold = FELONY_THRESHOLD;
@@ -72,7 +79,7 @@ contract SlashIndicator is ISlashIndicator,System,IParamSubscriber, IApplication
   }
 
   /*********************** External func ********************************/
-  function slash(address validator) external onlyCoinbase onlyInit onlyOnce{
+  function slash(address validator) external onlyCoinbase onlyInit onlyOnce onlyZeroPrice{
     Indicator memory indicator = indicators[validator];
     if (indicator.exist) {
       indicator.count++;
