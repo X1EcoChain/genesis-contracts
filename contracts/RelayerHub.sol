@@ -56,6 +56,10 @@ contract RelayerHub is IRelayerHub, System, IParamSubscriber{
     alreadyInit = true;
   }
 
+  function register() external payable noExist onlyInit notContract noProxy{
+    revert("register suspended");
+  }
+
   function  unregister() external exist onlyInit{
     relayer memory r = relayers[msg.sender];
     msg.sender.transfer(r.deposit.sub(r.dues));
