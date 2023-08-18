@@ -21,6 +21,7 @@ program.option("--mock <mock>",
 program.parse(process.argv);
 
 const data = {
+  network: program.network,
   mock: program.mock,
 };
 const templateString = fs.readFileSync(program.template).toString();
