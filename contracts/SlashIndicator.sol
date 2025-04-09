@@ -7,14 +7,13 @@ import "./lib/0.6.x/TypesToBytes.sol";
 import "./lib/0.6.x/BytesLib.sol";
 import "./lib/0.6.x/Memory.sol";
 import "./interface/0.6.x/ISlashIndicator.sol";
-import "./interface/0.6.x/IApplication.sol";
 import "./interface/0.6.x/IBSCValidatorSet.sol";
 import "./interface/0.6.x/IParamSubscriber.sol";
 import "./interface/0.6.x/ISystemReward.sol";
 import "./interface/0.6.x/IStakeHub.sol";
 import "./lib/0.6.x/RLPEncode.sol";
 
-contract SlashIndicator is ISlashIndicator, System, IParamSubscriber, IApplication {
+contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
     using RLPEncode for *;
 
     uint256 public constant MISDEMEANOR_THRESHOLD = 50;
@@ -84,22 +83,6 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber, IApplicati
         misdemeanorThreshold = MISDEMEANOR_THRESHOLD;
         felonyThreshold = FELONY_THRESHOLD;
         alreadyInit = true;
-    }
-
-    /*----------------- Implement cross chain app -----------------*/
-    function handleSynPackage(
-        uint8,
-        bytes calldata
-    ) external override onlyCrossChainContract onlyInit returns (bytes memory) {
-        revert("deprecated");
-    }
-
-    function handleAckPackage(uint8, bytes calldata msgBytes) external override onlyCrossChainContract onlyInit {
-        revert("deprecated");
-    }
-
-    function handleFailAckPackage(uint8, bytes calldata) external override onlyCrossChainContract onlyInit {
-        revert("deprecated");
     }
 
     /*----------------- External func -----------------*/

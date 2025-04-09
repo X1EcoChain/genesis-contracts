@@ -2,9 +2,8 @@ pragma solidity 0.6.4;
 
 import "./System.sol";
 import "./interface/0.6.x/IParamSubscriber.sol";
-import "./interface/0.6.x/IApplication.sol";
 
-contract GovHub is System, IApplication {
+contract GovHub is System {
     uint32 public constant ERROR_TARGET_NOT_CONTRACT = 101;
     uint32 public constant ERROR_TARGET_CONTRACT_FAIL = 102;
 
@@ -16,23 +15,6 @@ contract GovHub is System, IApplication {
         string key;
         bytes value;
         address target;
-    }
-
-    function handleSynPackage(
-        uint8,
-        bytes calldata msgBytes
-    ) external override onlyCrossChainContract returns (bytes memory responsePayload) {
-        revert("deprecated");
-    }
-
-    // should not happen
-    function handleAckPackage(uint8, bytes calldata) external override onlyCrossChainContract {
-        revert("deprecated");
-    }
-
-    // should not happen
-    function handleFailAckPackage(uint8, bytes calldata) external override onlyCrossChainContract {
-        revert("deprecated");
     }
 
     function updateParam(string calldata key, bytes calldata value, address target) external onlyGovernorTimelock {

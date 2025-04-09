@@ -176,31 +176,6 @@ def generate_system_reward():
         insert(contract, "numOperator = 2;", "\t\toperators[SLASH_CONTRACT_ADDR] = true;")
         replace(contract, "numOperator = 2;", "numOperator = 4;")
 
-
-def generate_token_hub(lock_period_for_token_recover):
-    contract = "TokenHub.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    replace_parameter(
-        contract, "uint256 public constant LOCK_PERIOD_FOR_TOKEN_RECOVER", f"{lock_period_for_token_recover}"
-    )
-
-
-def generate_token_recover_portal(source_chain_id, token_recover_portal_protector):
-    contract = "TokenRecoverPortal.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    replace_parameter(contract, "string public constant SOURCE_CHAIN_ID", f"\"{source_chain_id}\"")
-    replace(
-        contract, r"__Protectable_init_unchained\(.*\);",
-        f"__Protectable_init_unchained({token_recover_portal_protector});"
-    )
-
-
 def generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch):
     contract = "BSCValidatorSet.sol"
     backup_file(
@@ -290,7 +265,6 @@ def mainnet():
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
-    generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
         stake_hub_protector
@@ -300,7 +274,6 @@ def mainnet():
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
-    generate_token_hub(lock_period_for_token_recover)
 
     generate_genesis()
     print("Generate genesis of mainnet successfully")
@@ -346,7 +319,6 @@ def testnet():
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
-    generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
         stake_hub_protector
@@ -356,7 +328,6 @@ def testnet():
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
-    generate_token_hub(lock_period_for_token_recover)
 
     generate_genesis("./genesis-testnet.json")
     print("Generate genesis of testnet successfully")
@@ -421,7 +392,6 @@ def dev(
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
-    generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
         stake_hub_protector
@@ -431,7 +401,6 @@ def dev(
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
-    generate_token_hub(lock_period_for_token_recover)
 
     generate_genesis()
     print("Generate genesis of dev environment successfully")

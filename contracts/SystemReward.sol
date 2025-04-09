@@ -13,9 +13,8 @@ contract SystemReward is System, IParamSubscriber, ISystemReward {
 
     modifier doInit() {
         if (!alreadyInit) {
-            operators[LIGHT_CLIENT_ADDR] = true;
-            operators[INCENTIVIZE_ADDR] = true;
-            numOperator = 2;
+            operators[OWNER_ADDR] = true;
+            numOperator = 1;
             alreadyInit = true;
         }
         _;

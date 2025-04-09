@@ -10,11 +10,6 @@ program.version('0.0.1');
 program.option('-c, --chainId <chainId>', 'chain id', '714');
 program.option('-o, --output <output-file>', 'Genesis json file', './genesis.json');
 program.option('-t, --template <template>', 'Genesis template json', './genesis-template.json');
-program.option(
-  '--initLockedBNBOnTokenHub <initLockedBNBOnTokenHub>',
-  'initLockedBNBOnTokenHub',
-  '176405560900000000000000000'
-);
 program.parse(process.argv);
 
 // get byte code from compiled contract
@@ -46,23 +41,14 @@ Promise.all([
   readByteCode('validatorContract', 'out/BSCValidatorSet.sol/BSCValidatorSet.json'),
   readByteCode('systemRewardContract', 'out/SystemReward.sol/SystemReward.json'),
   readByteCode('slashContract', 'out/SlashIndicator.sol/SlashIndicator.json'),
-  readByteCode('tendermintLightClient', 'out/TendermintLightClient.sol/TendermintLightClient.json'),
-  readByteCode('tokenHub', 'out/TokenHub.sol/TokenHub.json'),
-  readByteCode('relayerHub', 'out/RelayerHub.sol/RelayerHub.json'),
-  readByteCode('relayerIncentivize', 'out/RelayerIncentivize.sol/RelayerIncentivize.json'),
   readByteCode('govHub', 'out/GovHub.sol/GovHub.json'),
-  readByteCode('tokenManager', 'out/TokenManager.sol/TokenManager.json'),
-  readByteCode('crossChain', 'out/CrossChain.sol/CrossChain.json'),
-  readByteCode('staking', 'out/Staking.sol/Staking.json'),
   readByteCode('stakeHub', 'out/StakeHub.sol/StakeHub.json'),
   readByteCode('stakeCredit', 'out/StakeCredit.sol/StakeCredit.json'),
   readByteCode('governor', 'out/BSCGovernor.sol/BSCGovernor.json'),
   readByteCode('govToken', 'out/GovToken.sol/GovToken.json'),
   readByteCode('timelock', 'out/BSCTimelock.sol/BSCTimelock.json'),
-  readByteCode('tokenRecoverPortal', 'out/TokenRecoverPortal.sol/TokenRecoverPortal.json'),
 ]).then((result) => {
   const data = {
-    initLockedBNBOnTokenHub: program.initLockedBNBOnTokenHub,
     chainId: program.chainId,
     initHolders: init_holders,
     extraData: web3.utils.bytesToHex(validators.extraValidatorBytes),
