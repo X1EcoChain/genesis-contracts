@@ -34,6 +34,11 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     mapping(address => uint256) public currentValidatorSetMap;
     uint256 public numOfJailed; // @dev deprecated
 
+    // key is the `consensusAddress` of `Validator`,
+    // only whitelisted validators can be added to the validator set
+    mapping(address => bool) public validatorWhitelist;
+    uint256 public numOfWhitelistedValidators;
+
     uint256 public constant BLOCK_FEES_RATIO_SCALE = 10000;
     address public constant BURN_ADDRESS = 0x000000000000000000000000000000000000dEaD;
     uint256 public constant INIT_BURN_RATIO = 1000;
@@ -169,6 +174,30 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
 
     /*----------------- External Functions -----------------*/
     /**
+     * @dev Add validators to the whitelist
+     */
+    function addToValidatorWhitelist(address[] memory _consensusAddrs) public onlyOwner {
+        for (uint256 i; i < _consensusAddrs.length; ++i) {
+            if (!validatorWhitelist[_consensusAddrs[i]]) {
+                numOfWhitelistedValidators++;
+            }
+            validatorWhitelist[_consensusAddrs[i]] = true;
+        }
+    }
+
+    /**
+     * @dev Remove validators from the whitelist
+     */
+    function removeFromValidatorWhitelist(address[] memory _consensusAddrs) public onlyOwner {
+        for (uint256 i; i < _consensusAddrs.length; ++i) {
+            if (validatorWhitelist[_consensusAddrs[i]]) {
+                numOfWhitelistedValidators--;
+            }
+            validatorWhitelist[_consensusAddrs[i]] = false;
+        }
+    }
+
+    /**
      * @dev Update validator set method after fusion fork.
      */
     function updateValidatorSetV2(
@@ -176,9 +205,19 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         uint64[] memory _votingPowers,
         bytes[] memory _voteAddrs
     ) public onlyCoinbase onlyZeroGasPrice {
-        uint256 _length = _consensusAddrs.length;
+        uint256 _length = 0;
+        for (uint256 i; i < _consensusAddrs.length; ++i) {
+            if (validatorWhitelist[_consensusAddrs[i]]) {
+                _length++;
+            }
+        }
+
         Validator[] memory _validatorSet = new Validator[](_length);
+        bytes[] memory _tmpVoteAddrs = new bytes[](_length);
         for (uint256 i; i < _length; ++i) {
+            while (!validatorWhitelist[_consensusAddrs[i]] && i < _consensusAddrs.length) {
+                i++;
+            }
             _validatorSet[i] = Validator({
                 consensusAddress: _consensusAddrs[i],
                 feeAddress: payable(address(0)),
@@ -187,6 +226,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
                 jailed: false,
                 incoming: 0
             });
+            _tmpVoteAddrs[i] = _voteAddrs[i];
         }
 
         // step 0: force all maintaining validators to exit `Temporary Maintenance`
@@ -194,7 +234,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         // - 2. clear all maintainInfo
         // - 3. get unjailed validators from validatorSet
         (Validator[] memory validatorSetTemp, bytes[] memory voteAddrsTemp) =
-            _forceMaintainingValidatorsExit(_validatorSet, _voteAddrs);
+            _forceMaintainingValidatorsExit(_validatorSet, _tmpVoteAddrs);
 
         // step 1: distribute incoming
         for (uint256 i; i < currentValidatorSet.length; ++i) {

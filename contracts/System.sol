@@ -51,6 +51,11 @@ contract System {
         _;
     }
 
+    modifier onlyOwner() {
+        require(msg.sender == OWNER_ADDR, "the message sender must be owner");
+        _;
+    }
+
     modifier onlyValidatorContract() {
         require(msg.sender == VALIDATOR_CONTRACT_ADDR, "the message sender must be validatorSet contract");
         _;

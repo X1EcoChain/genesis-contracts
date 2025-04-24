@@ -6,6 +6,14 @@ library Utils {
         return (keccak256(abi.encodePacked((a))) == keccak256(abi.encodePacked((b))));
     }
 
+    function bytesToBool(bytes memory _input, uint256 _offset) internal pure returns (bool _output) {
+        uint8 x;
+        assembly {
+            x := mload(add(_input, _offset))
+        }
+        x == 0 ? _output = false : _output = true;
+    }
+
     function bytesToAddress(bytes memory _input, uint256 _offset) internal pure returns (address _output) {
         assembly {
             _output := mload(add(_input, _offset))
