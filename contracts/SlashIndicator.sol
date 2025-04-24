@@ -11,6 +11,7 @@ import "./interface/0.6.x/IBSCValidatorSet.sol";
 import "./interface/0.6.x/IParamSubscriber.sol";
 import "./interface/0.6.x/ISystemReward.sol";
 import "./interface/0.6.x/IStakeHub.sol";
+import "./interface/0.6.x/IMiniValidators.sol";
 import "./lib/0.6.x/RLPEncode.sol";
 
 contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
@@ -24,6 +25,11 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
     address[] public validators;
     mapping(address => Indicator) public indicators;
     uint256 public previousHeight;
+
+    // Mini validators state
+    address[] public miniValidators;
+    mapping(address => Indicator) public miniValidatorIndicators;
+    uint256 public previousHeightMini;
 
     // The BSC validators assign proper values for `misdemeanorThreshold` and `felonyThreshold` through governance.
     // The proper values depends on BSC network's tolerance for continuous missing blocks.
@@ -43,6 +49,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
     uint256 public felonySlashScope;
 
     event validatorSlashed(address indexed validator);
+    event miniValidatorSlashed(address indexed miniValidator);
     event indicatorCleaned();
     event paramChange(string key, bytes value);
     event failedFelony(address indexed validator, uint256 slashCount, bytes failReason);
@@ -77,6 +84,12 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         require(block.number > previousHeight, "can not slash twice in one block");
         _;
         previousHeight = block.number;
+    }
+
+    modifier oncePerBlockMini() {
+        require(block.number > previousHeightMini, "can not slash twice in one block");
+        _;
+        previousHeightMini = block.number;
     }
 
     function init() external onlyNotInit {
@@ -335,6 +348,90 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
             data[index++] = _bytes[i];
         }
     }
+
+/**
+     * @dev Slash the mini validator who should have signed the block
+     *
+     * @param miniValidator The mini validator who should have signed the block
+     */
+    function slashMiniValidator(address miniValidator) external onlyInit oncePerBlockMini onlyZeroGasPrice {
+        if (!IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).isCurrentValidator(miniValidator)) {
+            return;
+        }
+        Indicator memory indicator = miniValidatorIndicators[miniValidator];
+        if (indicator.exist) {
+            ++indicator.count;
+        } else {
+            indicator.exist = true;
+            indicator.count = 1;
+            miniValidators.push(miniValidator);
+        }
+        indicator.height = block.number;
+        if (indicator.count % felonyThreshold == 0) {
+            indicator.count = 0;
+            IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).felony(miniValidator);
+            _downtimeSlash(miniValidator, indicator.count, false);
+        } else if (indicator.count % misdemeanorThreshold == 0) {
+            IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).misdemeanor(miniValidator);
+        }
+        miniValidatorIndicators[miniValidator] = indicator;
+        emit miniValidatorSlashed(miniValidator);
+    }
+
+    // To prevent validator misbehaving and leaving, do not clean slash record to zero, but decrease by felonyThreshold/DECREASE_RATE .
+    // Clean is an effective implement to reorganize "validators" and "indicators".
+    function cleanMiniValidator() external override(ISlashIndicator) onlyMiniValidatorsContract onlyInit {
+        if (miniValidators.length == 0) {
+            return;
+        }
+        uint256 i;
+        uint256 j = miniValidators.length - 1;
+        for (; i <= j;) {
+            bool findLeft = false;
+            bool findRight = false;
+            for (; i < j; ++i) {
+                Indicator memory leftIndicator = miniValidatorIndicators[miniValidators[i]];
+                if (leftIndicator.count > felonyThreshold / DECREASE_RATE) {
+                    leftIndicator.count = leftIndicator.count - felonyThreshold / DECREASE_RATE;
+                    miniValidatorIndicators[miniValidators[i]] = leftIndicator;
+                } else {
+                    findLeft = true;
+                    break;
+                }
+            }
+            for (; i <= j; --j) {
+                Indicator memory rightIndicator = miniValidatorIndicators[miniValidators[j]];
+                if (rightIndicator.count > felonyThreshold / DECREASE_RATE) {
+                    rightIndicator.count = rightIndicator.count - felonyThreshold / DECREASE_RATE;
+                    miniValidatorIndicators[miniValidators[j]] = rightIndicator;
+                    findRight = true;
+                    break;
+                } else {
+                    delete miniValidatorIndicators[miniValidators[j]];
+                    miniValidators.pop();
+                }
+                // avoid underflow
+                if (j == 0) {
+                    break;
+                }
+            }
+            // swap element in array
+            if (findLeft && findRight) {
+                delete indicators[validators[i]];
+                validators[i] = validators[j];
+                validators.pop();
+            }
+            // avoid underflow
+            if (j == 0) {
+                break;
+            }
+            // move to next
+            ++i;
+            --j;
+        }
+        emit indicatorCleaned();
+    }
+
 
     /*----------------- Param update -----------------*/
     function updateParam(string calldata key, bytes calldata value) external override onlyInit onlyGov {

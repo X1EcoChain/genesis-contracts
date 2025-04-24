@@ -16,6 +16,9 @@ contract System {
     address public constant GOVERNOR_ADDR = 0x0000000000000000000000000000000000002004;
     address public constant GOV_TOKEN_ADDR = 0x0000000000000000000000000000000000002005;
     address public constant TIMELOCK_ADDR = 0x0000000000000000000000000000000000002006;
+    address public constant MINI_VALIDATOR_CONTRACT_ADDR = 0x0000000000000000000000000000000000003001;
+    // address public constant STAKE_HUB_MINI_ADDR = 0x0000000000000000000000000000000000003002;
+    address public constant STAKE_CREDIT_MINI_ADDR = 0x0000000000000000000000000000000000003002;
     address public constant OWNER_ADDR = 0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394;
 
     modifier onlyCoinbase() {
@@ -60,6 +63,11 @@ contract System {
 
     modifier onlyGovernorTimelock() {
         require(msg.sender == TIMELOCK_ADDR, "the msg sender must be governor timelock contract");
+        _;
+    }
+
+    modifier onlyMiniValidatorsContract() {
+        require(msg.sender == MINI_VALIDATOR_CONTRACT_ADDR, "the msg sender must be miniValidators");
         _;
     }
 

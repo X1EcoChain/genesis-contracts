@@ -52,4 +52,29 @@ library Utils {
         }
         return string(converted);
     }
+
+    /**
+     * @dev With each epoch, there will be a partial rotation between cabinets and candidates. Rotation is determined by this function
+     */
+    function shuffle(
+        address[] memory validators,
+        bytes[] memory voteAddrs,
+        uint256 epochNumber,
+        uint256 startIdx,
+        uint256 offset,
+        uint256 limit,
+        uint256 modNumber
+    ) internal pure {
+        for (uint256 i; i < limit; ++i) {
+            uint256 random = uint256(keccak256(abi.encodePacked(epochNumber, startIdx + i))) % modNumber;
+            if ((startIdx + i) != (offset + random)) {
+                address tmpAddr = validators[startIdx + i];
+                bytes memory tmpBLS = voteAddrs[startIdx + i];
+                validators[startIdx + i] = validators[offset + random];
+                validators[offset + random] = tmpAddr;
+                voteAddrs[startIdx + i] = voteAddrs[offset + random];
+                voteAddrs[offset + random] = tmpBLS;
+            }
+        }
+    }
 }
