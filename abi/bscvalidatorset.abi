@@ -135,6 +135,19 @@
   },
   {
     "type": "function",
+    "name": "INIT_MINI_VALIDATOR_RATIO",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "INIT_NUM_OF_CABINETS",
     "inputs": [],
     "outputs": [
@@ -187,6 +200,19 @@
   },
   {
     "type": "function",
+    "name": "MINI_VALIDATOR_CONTRACT_ADDR",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "OWNER_ADDR",
     "inputs": [],
     "outputs": [
@@ -214,6 +240,19 @@
   {
     "type": "function",
     "name": "STAKE_CREDIT_ADDR",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "STAKE_CREDIT_MINI_ADDR",
     "inputs": [],
     "outputs": [
       {
@@ -278,6 +317,19 @@
   },
   {
     "type": "function",
+    "name": "addToValidatorWhitelist",
+    "inputs": [
+      {
+        "name": "_consensusAddrs",
+        "type": "address[]",
+        "internalType": "address[]"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "alreadyInit",
     "inputs": [],
     "outputs": [
@@ -311,19 +363,6 @@
         "name": "",
         "type": "uint256",
         "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "burnRatioInitialized",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -744,6 +783,19 @@
   },
   {
     "type": "function",
+    "name": "miniValidatorRatio",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "misdemeanor",
     "inputs": [
       {
@@ -784,6 +836,19 @@
   {
     "type": "function",
     "name": "numOfMaintaining",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "numOfWhitelistedValidators",
     "inputs": [],
     "outputs": [
       {
@@ -841,12 +906,12 @@
   },
   {
     "type": "function",
-    "name": "removeTmpMigratedValidator",
+    "name": "removeFromValidatorWhitelist",
     "inputs": [
       {
-        "name": "validator",
-        "type": "address",
-        "internalType": "address"
+        "name": "_consensusAddrs",
+        "type": "address[]",
+        "internalType": "address[]"
       }
     ],
     "outputs": [],
@@ -970,6 +1035,25 @@
         "name": "voteAddress",
         "type": "bytes",
         "internalType": "bytes"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "validatorWhitelist",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -1137,6 +1221,19 @@
         "indexed": true,
         "internalType": "address"
       },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "miniValidatorReward",
+    "inputs": [
       {
         "name": "amount",
         "type": "uint256",

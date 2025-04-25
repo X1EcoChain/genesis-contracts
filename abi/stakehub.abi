@@ -784,6 +784,19 @@
   },
   {
     "type": "function",
+    "name": "isDelegationEnabled",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "isPaused",
     "inputs": [],
     "outputs": [

@@ -105,6 +105,19 @@
   },
   {
     "type": "function",
+    "name": "MINI_VALIDATOR_CONTRACT_ADDR",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MISDEMEANOR_THRESHOLD",
     "inputs": [],
     "outputs": [
@@ -145,6 +158,19 @@
   {
     "type": "function",
     "name": "STAKE_CREDIT_ADDR",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "STAKE_CREDIT_MINI_ADDR",
     "inputs": [],
     "outputs": [
       {
@@ -236,6 +262,13 @@
   {
     "type": "function",
     "name": "clean",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "cleanMiniValidator",
     "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
@@ -395,6 +428,54 @@
   },
   {
     "type": "function",
+    "name": "miniValidatorIndicators",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "height",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "count",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "exist",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "miniValidators",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "misdemeanorThreshold",
     "inputs": [],
     "outputs": [
@@ -409,6 +490,19 @@
   {
     "type": "function",
     "name": "previousHeight",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "previousHeightMini",
     "inputs": [],
     "outputs": [
       {
@@ -438,6 +532,19 @@
     "inputs": [
       {
         "name": "validator",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "slashMiniValidator",
+    "inputs": [
+      {
+        "name": "miniValidator",
         "type": "address",
         "internalType": "address"
       }
@@ -643,6 +750,19 @@
         "type": "bytes32",
         "indexed": true,
         "internalType": "bytes32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "miniValidatorSlashed",
+    "inputs": [
+      {
+        "name": "miniValidator",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
       }
     ],
     "anonymous": false
