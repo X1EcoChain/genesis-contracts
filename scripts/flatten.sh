@@ -7,3 +7,4 @@ forge flatten contracts/BC_fusion/StakeCredit.sol >contracts/flattened/StakeCred
 forge flatten contracts/BC_fusion/BSCGovernor.sol >contracts/flattened/BSCGovernor.sol
 forge flatten contracts/BC_fusion/GovToken.sol >contracts/flattened/GovToken.sol
 forge flatten contracts/BC_fusion/BSCTimelock.sol >contracts/flattened/BSCTimelock.sol
+forge flatten contracts/BC_fusion/MiniValidators.sol >contracts/flattened/MiniValidators.sol

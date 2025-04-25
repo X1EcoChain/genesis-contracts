@@ -76,9 +76,13 @@
       "balance": "0x0",
       "code": "{{govToken}}"
     },
-      "0x0000000000000000000000000000000000002006": {
+    "0x0000000000000000000000000000000000002006": {
       "balance": "0x0",
       "code": "{{timelock}}"
+    },
+    "0x0000000000000000000000000000000000003001": {
+      "balance": "0x0",
+      "code": "{{miniValidators}}"
     },
     {% for v in initHolders %},
     "{{ v.address.replace('0x', '') }}": {

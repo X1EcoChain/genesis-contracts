@@ -156,14 +156,22 @@ def generate_timelock(init_minimal_delay):
     replace_parameter(contract, "uint256 private constant INIT_MINIMAL_DELAY", f"{init_minimal_delay}")
 
 
-def generate_system():
+def generate_system(owner_address):
     contract = "System.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
     replace_parameter(contract, "uint16 public constant bscChainID", f"0x{hex_chain_id}")
+    replace_parameter(contract, "address public constant OWNER_ADDR", f"0x{owner_address}")
 
+def generate_systemV2(owner_address):
+    contract = "SystemV2.sol"
+    backup_file(
+        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
+    )
+
+    replace_parameter(contract, "address public constant OWNER_ADDR", f"0x{owner_address}")
 
 def generate_system_reward():
     if network == "dev":
@@ -219,6 +227,24 @@ def generate_gov_hub():
             "handleSynPackage(uint8, bytes calldata msgBytes) external override"
         )
 
+def generate_mini_validators(
+    breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
+    stake_hub_protector
+):
+    contract = "MiniValidators.sol"
+    backup_file(
+        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
+    )
+
+    replace_parameter(contract, "uint256 public constant BREATHE_BLOCK_INTERVAL", f"{breathe_block_interval}")
+    replace_parameter(contract, "uint256 public constant INIT_NUM_OF_ACTIVE_MINI_VALIDATORS", f"{init_num_of_active_mini_validators}")
+
+    replace(contract, r"maxElectedMiniValidators = .*;", f"maxElectedMiniValidators = {max_elected_mini_validators};")
+    replace(contract, r"unbondPeriod = .*;", f"unbondPeriod = {unbond_period};")
+    replace(contract, r"downtimeJailTime = .*;", f"downtimeJailTime = {downtime_jail_time};")
+    replace(contract, r"felonyJailTime = .*;", f"felonyJailTime = {felony_jail_time};")
+
+    replace(contract, r"__Protectable_init_unchained\(.*\);", f"__Protectable_init_unchained({stake_hub_protector});")
 
 def generate_genesis(output="./genesis.json"):
     subprocess.run(["forge", "build"], cwd=work_dir, check=True)
@@ -256,11 +282,16 @@ def mainnet():
     init_minimal_delay = "24 hours"
     lock_period_for_token_recover = "7 days"
 
-    stake_hub_protector = "0x08E68Ec70FA3b629784fDB28887e206ce8561E08"
-    governor_protector = "0x08E68Ec70FA3b629784fDB28887e206ce8561E08"
-    token_recover_portal_protector = "0x08E68Ec70FA3b629784fDB28887e206ce8561E08"
+    init_num_of_active_mini_validators = "10"
+    max_elected_mini_validators = "200"
 
-    generate_system()
+    stake_hub_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
+    governor_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
+    token_recover_portal_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
+    owner_address = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
+
+    generate_system(owner_address)
+    generate_systemV2(owner_address)
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
@@ -274,6 +305,10 @@ def mainnet():
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
+    generate_mini_validators(
+        breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
+        stake_hub_protector
+    )
 
     generate_genesis()
     print("Generate genesis of mainnet successfully")
@@ -308,13 +343,16 @@ def testnet():
     propose_start_threshold = "10_000_000 ether"
     init_min_period_after_quorum = "uint64(1 hours / BLOCK_INTERVAL)"
     init_minimal_delay = "6 hours"
-    lock_period_for_token_recover = "300 seconds"
 
-    stake_hub_protector = "0x30151DA466EC8AB345BEF3d6983023E050fb0673"
-    governor_protector = "0x30151DA466EC8AB345BEF3d6983023E050fb0673"
-    token_recover_portal_protector = "0x30151DA466EC8AB345BEF3d6983023E050fb0673"
+    stake_hub_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
+    governor_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
+    owner_address = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
 
-    generate_system()
+    init_num_of_active_mini_validators = "10"
+    max_elected_mini_validators = "200"
+
+    generate_system(owner_address)
+    generate_systemV2(owner_address)
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
@@ -328,6 +366,10 @@ def testnet():
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
+    generate_mini_validators(
+        breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
+        stake_hub_protector
+    )
 
     generate_genesis("./genesis-testnet.json")
     print("Generate genesis of testnet successfully")
@@ -336,13 +378,12 @@ def testnet():
 @main.command(help="Generate contracts for dev environment")
 def dev(
     dev_chain_id: int = 714,
+    owner_address: Annotated[str, typer.Option(help="owner address of the contracts")] = "0xdEaD",
     init_burn_ratio: Annotated[str, typer.Option(help="init burn ratio of BscValidatorSet")] = "1000",
     source_chain_id: Annotated[
         str, typer.Option(help="source chain id of the token recover portal")] = "Binance-Chain-Ganges",
     stake_hub_protector: Annotated[str, typer.Option(help="assetProtector of StakeHub")] = "address(0xdEaD)",
     governor_protector: Annotated[str, typer.Option(help="governorProtector of BSCGovernor")] = "address(0xdEaD)",
-    token_recover_portal_protector: Annotated[str,
-                                              typer.Option(help="protector of TokenRecoverPortal")] = "address(0xdEaD)",
     epoch: str = "200",
     block_interval: Annotated[str, typer.Option(help="block interval of Parlia")] = "3 seconds",
     breathe_block_interval: Annotated[str, typer.Option(help="breath block interval of Parlia")] = "1 days",
@@ -364,8 +405,8 @@ def dev(
     init_min_period_after_quorum: Annotated[
         str, typer.Option(help="INIT_MIN_PERIOD_AFTER_QUORUM of BSCGovernor")] = "uint64(1 days / BLOCK_INTERVAL)",
     init_minimal_delay: Annotated[str, typer.Option(help="INIT_MINIMAL_DELAY of BSCTimelock")] = "24 hours",
-    lock_period_for_token_recover: Annotated[str,
-                                             typer.Option(help="LOCK_PERIOD_FOR_TOKEN_RECOVER of TokenHub")] = "7 days",
+    init_num_of_active_mini_validators: Annotated[str, typer.Option(help="INIT_NUM_OF_ACTIVE_MINI_VALIDATORS of MiniValidators")] = "10",
+    max_elected_mini_validators: Annotated[str, typer.Option(help="max_elected_mini_validators of MiniValidators")] = "200",
 ):
     global network, chain_id, hex_chain_id
     network = "dev"
@@ -387,7 +428,8 @@ def dev(
     except subprocess.CalledProcessError as e:
         raise Exception(f"Error getting init_validatorset_bytes: {e}")
 
-    generate_system()
+    generate_system(owner_address)
+    generate_systemV2(owner_address)
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
@@ -401,6 +443,10 @@ def dev(
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
+    generate_mini_validators(
+        breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
+        stake_hub_protector
+    )
 
     generate_genesis()
     print("Generate genesis of dev environment successfully")
