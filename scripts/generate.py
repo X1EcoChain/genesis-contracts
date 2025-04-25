@@ -171,7 +171,7 @@ def generate_systemV2(owner_address):
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
-    replace_parameter(contract, "address public constant OWNER_ADDR", f"0x{owner_address}")
+    replace_parameter(contract, "address internal constant OWNER_ADDR", f"0x{owner_address}")
 
 def generate_system_reward():
     if network == "dev":
