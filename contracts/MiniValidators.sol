@@ -787,9 +787,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         bytes32 blockHash,
         uint256 height
     ) external payable onlyValidatorContract {
-        if (validations[blockHash].reward != 0) {
-            revert RewardAlreadyDeposited();
-        }
+        // if (validations[blockHash].reward != 0) {
+        //     revert RewardAlreadyDeposited();
+        // }
 
         validations[blockHash] = Validation({
             height: height,

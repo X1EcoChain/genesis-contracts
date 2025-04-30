@@ -206,8 +206,8 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         uint64[] memory _votingPowers,
         bytes[] memory _voteAddrs
     ) public onlyCoinbase onlyZeroGasPrice {
-        uint256 _length = 0;
-        for (uint256 i; i < _consensusAddrs.length; ++i) {
+      uint256 _length = 0;
+        for (uint256 i = 0; i < _consensusAddrs.length; ++i) {
             if (validatorWhitelist[_consensusAddrs[i]]) {
                 _length++;
             }
@@ -215,11 +215,12 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
 
         Validator[] memory _validatorSet = new Validator[](_length);
         bytes[] memory _tmpVoteAddrs = new bytes[](_length);
-        for (uint256 i; i < _length; ++i) {
-            while (!validatorWhitelist[_consensusAddrs[i]] && i < _consensusAddrs.length) {
-                i++;
+        uint256 j = 0;
+        for (uint256 i = 0; i < _consensusAddrs.length; ++i) {
+            if (!validatorWhitelist[_consensusAddrs[i]]) {
+                continue;
             }
-            _validatorSet[i] = Validator({
+            _validatorSet[j] = Validator({
                 consensusAddress: _consensusAddrs[i],
                 feeAddress: payable(address(0)),
                 BBCFeeAddress: address(0),
@@ -227,7 +228,8 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
                 jailed: false,
                 incoming: 0
             });
-            _tmpVoteAddrs[i] = _voteAddrs[i];
+            _tmpVoteAddrs[j] = _voteAddrs[i];
+            ++j;
         }
 
         // step 0: force all maintaining validators to exit `Temporary Maintenance`
