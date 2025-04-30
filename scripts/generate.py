@@ -163,7 +163,7 @@ def generate_system(owner_address):
     )
 
     replace_parameter(contract, "uint16 public constant bscChainID", f"0x{hex_chain_id}")
-    replace_parameter(contract, "address public constant OWNER_ADDR", f"0x{owner_address}")
+    replace_parameter(contract, "address public constant OWNER_ADDR", f"{owner_address}")
 
 def generate_systemV2(owner_address):
     contract = "SystemV2.sol"
@@ -171,7 +171,7 @@ def generate_systemV2(owner_address):
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
-    replace_parameter(contract, "address internal constant OWNER_ADDR", f"0x{owner_address}")
+    replace_parameter(contract, "address internal constant OWNER_ADDR", f"{owner_address}")
 
 def generate_system_reward():
     if network == "dev":
@@ -180,9 +180,9 @@ def generate_system_reward():
             os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
         )
 
-        insert(contract, "numOperator = 2;", "\t\toperators[VALIDATOR_CONTRACT_ADDR] = true;")
-        insert(contract, "numOperator = 2;", "\t\toperators[SLASH_CONTRACT_ADDR] = true;")
-        replace(contract, "numOperator = 2;", "numOperator = 4;")
+        insert(contract, "numOperator = 1;", "\t\toperators[VALIDATOR_CONTRACT_ADDR] = true;")
+        insert(contract, "numOperator = 1;", "\t\toperators[SLASH_CONTRACT_ADDR] = true;")
+        replace(contract, "numOperator = 1;", "numOperator = 3;")
 
 def generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch):
     contract = "BSCValidatorSet.sol"
@@ -207,11 +207,6 @@ def generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch):
             contract, r"currentValidatorSet\.push\(validatorSetPkg.validatorSet\[i\]\);",
             "\t\t\tvalidatorExtraSet[i].voteAddress=validatorSetPkg.voteAddrs[i];"
         )
-        replace(
-            contract,
-            r"handleSynPackage\(\s*uint8,\s*bytes calldata msgBytes\s*\) external override onlyInit onlyCrossChainContract initValidatorExtraSet",
-            "handleSynPackage(uint8, bytes calldata msgBytes) external override onlyInit initValidatorExtraSet"
-        )
 
 
 def generate_gov_hub():
@@ -219,13 +214,6 @@ def generate_gov_hub():
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
-
-    if network == "dev":
-        replace(
-            contract,
-            r"handleSynPackage\(\s*uint8,\s*bytes calldata msgBytes\s*\) external override onlyCrossChainContract",
-            "handleSynPackage(uint8, bytes calldata msgBytes) external override"
-        )
 
 def generate_mini_validators(
     breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
@@ -378,7 +366,7 @@ def testnet():
 @main.command(help="Generate contracts for dev environment")
 def dev(
     dev_chain_id: int = 714,
-    owner_address: Annotated[str, typer.Option(help="owner address of the contracts")] = "0xdEaD",
+    owner_address: Annotated[str, typer.Option(help="owner address of the contracts")] = "address(0xdEaD)",
     init_burn_ratio: Annotated[str, typer.Option(help="init burn ratio of BscValidatorSet")] = "1000",
     source_chain_id: Annotated[
         str, typer.Option(help="source chain id of the token recover portal")] = "Binance-Chain-Ganges",
