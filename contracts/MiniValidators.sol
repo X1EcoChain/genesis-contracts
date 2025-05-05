@@ -31,6 +31,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     uint256 public constant INIT_NUM_OF_ACTIVE_MINI_VALIDATORS = 21;
 
+    uint256 private constant LOOK_BACK_LENGTH = 10;
+
     // receive fund status
     uint8 private constant _DISABLE = 0;
     uint8 private constant _ENABLE = 1;
@@ -152,10 +154,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     // agent => validator operator address
     mapping(address => address) public agentToOperator;
 
-    // block hash => validation data
-    mapping(bytes32 => Validation) public validations;
-    // last validation block hash
-    bytes32 public lastValidation;
+    // block height => validation data
+    mapping(uint256 => Validation) public validations;
+    // last validation block height
+    uint256 public lastValidationHeight;
 
     /*----------------- structs and events -----------------*/
     enum ValidationState {
@@ -167,7 +169,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     struct Validation {
-        uint256 height;
+        bytes32 hash;
         address miniValidator;
         uint256 reward;
         uint256 timestamp;
@@ -187,6 +189,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         uint256 updateTime;
         // The agent can perform transactions on behalf of the operatorAddress in certain scenarios.
         address agent;
+        uint256 lastValidationHeight;
         uint256[19] __reservedSlots;
     }
 
@@ -291,15 +294,15 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     /*----------------- external functions -----------------*/
 
-    function commitValidation(bytes32 blockHash, bytes calldata signature) external {
-        Validation storage validation = validations[blockHash];
-        if (blockhash(validation.height) != blockHash) {
+    function commitValidation(uint256 height, bytes32 blockHash, bytes calldata signature) external {
+        if (blockHash != blockhash(height)) {
             revert InvalidBlockHash();
         }
+        Validation storage validation = validations[height];
 
-        uint256 validatorIndex = validation.height % _activeMiniValidators.length;
+        uint256 validatorIndex = height % _activeMiniValidators.length;
         if (validation.state == ValidationState.Skipped) {
-            uint256 skipped = validation.height - validations[lastValidation].height;
+            uint256 skipped = height - lastValidationHeight;
             bool inTurn = false;
             for (uint256 i = 0; i < skipped; i++) {
                 if (_activeMiniValidators[validatorIndex + i] == validation.miniValidator) {
@@ -316,10 +319,16 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             revert WrongTurn();
         }
 
-        if (validation.height != validations[lastValidation].height + 1) {
-            validations[blockHash].state = ValidationState.Skipped;
-            ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(validation.miniValidator);
-            return;
+        uint256 lookBackUntil = lastValidationHeight - LOOK_BACK_LENGTH - 1;
+        for (uint256 i = lastValidationHeight - 1; i > lookBackUntil; --i) {
+            Validation storage prevValidation = validations[i];
+            if (prevValidation.state == ValidationState.Validated) {
+                break;
+            }
+            if (prevValidation.state == ValidationState.Pending) {
+                prevValidation.state = ValidationState.Skipped;
+                ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(prevValidation.miniValidator);
+            }
         }
 
         if (validation.miniValidator != msg.sender) {
@@ -327,16 +336,17 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         }
 
         // The signature format is: (blockHash, height, timestamp, miniValidator)
-        bytes32 message = ECDSA.toEthSignedMessageHash(abi.encodePacked(blockHash, validation.height, validation.timestamp, validation.miniValidator));
+        bytes32 message = ECDSA.toEthSignedMessageHash(abi.encodePacked(blockHash, height, validation.timestamp, validation.miniValidator));
         if (ECDSA.recover(message, signature) != validation.miniValidator) {
             revert InvalidSignature();
         }
 
         MiniValidator storage valInfo = _miniValidators[validation.miniValidator];
+        valInfo.lastValidationHeight = height;
 
-        _claimReward(blockHash);
-        validations[blockHash].state = ValidationState.Validated;
-        lastValidation = blockHash;
+        _claimReward(height);
+        validation.state = ValidationState.Validated;
+        validation.hash = blockHash;
     }
 
     /**
@@ -781,29 +791,28 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     /**
      * @dev Deposit reward for mini validators
-     * @param blockHash the block hash of the block to deposit reward for
+     * @param height the height of the block to deposit reward for
      */
     function depositReward(
-        bytes32 blockHash,
         uint256 height
     ) external payable onlyValidatorContract {
-        // if (validations[blockHash].reward != 0) {
-        //     revert RewardAlreadyDeposited();
-        // }
+        if (validations[height].reward != 0) {
+            revert RewardAlreadyDeposited();
+        }
 
-        validations[blockHash] = Validation({
-            height: height,
+        validations[height] = Validation({
+            hash: bytes32(0),
             miniValidator: address(0),
             reward: msg.value,
             timestamp: block.timestamp,
             state: ValidationState.Pending
         });
 
-        lastValidation = blockHash;
+        lastValidationHeight = height;
     }
 
-    function _claimReward(bytes32 blockHash) internal {
-        Validation storage validation = validations[blockHash];
+    function _claimReward(uint256 height) internal {
+        Validation storage validation = validations[height];
         if (validation.miniValidator == address(0) || validation.state != ValidationState.Pending) {
             revert RewardNotDeposited();
         }

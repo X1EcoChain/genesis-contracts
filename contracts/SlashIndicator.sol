@@ -417,9 +417,9 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
             }
             // swap element in array
             if (findLeft && findRight) {
-                delete indicators[validators[i]];
-                validators[i] = validators[j];
-                validators.pop();
+                delete miniValidatorIndicators[miniValidators[i]];
+                miniValidators[i] = miniValidators[j];
+                miniValidators.pop();
             }
             // avoid underflow
             if (j == 0) {

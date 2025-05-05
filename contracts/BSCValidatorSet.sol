@@ -206,7 +206,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         uint64[] memory _votingPowers,
         bytes[] memory _voteAddrs
     ) public onlyCoinbase onlyZeroGasPrice {
-      uint256 _length = 0;
+        uint256 _length = 0;
         for (uint256 i = 0; i < _consensusAddrs.length; ++i) {
             if (validatorWhitelist[_consensusAddrs[i]]) {
                 _length++;
@@ -299,8 +299,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         if (value > 0 && miniValidatorRatio > 0) {
             uint256 toMiniValidator = msg.value.mul(miniValidatorRatio).div(BLOCK_FEES_RATIO_SCALE);
             if (toMiniValidator > 0) {
-                bytes32 blockHash = blockhash(block.number);
-                IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).depositReward{ value: toMiniValidator }(blockHash, block.number);
+                IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).depositReward{ value: toMiniValidator }(block.number);
                 emit miniValidatorReward(toMiniValidator);
 
                 value = value.sub(toMiniValidator);
