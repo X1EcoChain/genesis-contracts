@@ -13,7 +13,6 @@ contract SystemV2 {
     address internal constant GOV_TOKEN_ADDR = 0x0000000000000000000000000000000000002005;
     address internal constant TIMELOCK_ADDR = 0x0000000000000000000000000000000000002006;
     address internal constant MINI_VALIDATOR_CONTRACT_ADDR = 0x0000000000000000000000000000000000003001;
-    // address internal constant STAKE_HUB_MINI_ADDR = 0x0000000000000000000000000000000000003002;
     address internal constant STAKE_CREDIT_MINI_ADDR = 0x0000000000000000000000000000000000003002;
     address internal constant OWNER_ADDR = 0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394;
 
@@ -65,6 +64,11 @@ contract SystemV2 {
 
     modifier onlyStakeHub() {
         if (msg.sender != STAKE_HUB_ADDR) revert OnlySystemContract(STAKE_HUB_ADDR);
+        _;
+    }
+
+    modifier onlyMiniValidator() {
+        if (msg.sender != MINI_VALIDATOR_CONTRACT_ADDR) revert OnlySystemContract(MINI_VALIDATOR_CONTRACT_ADDR);
         _;
     }
 }

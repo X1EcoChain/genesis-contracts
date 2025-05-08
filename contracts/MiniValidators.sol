@@ -100,6 +100,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     error InvalidBlockHash();
     // @notice signature:
     error InvalidSignature();
+    // @notice signature:
+    error InvalidBlockNumber();
 
     /*----------------- storage -----------------*/
     uint8 private _receiveFundStatus;
@@ -125,7 +127,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     uint256 public felonyJailTime;
     uint256 public misdemeanorJailTime;
 
-    // active mini validators set
+    // active mini validators operator address set
     address[] private _activeMiniValidators;
     // mini validator operator address set
     EnumerableSet.AddressSet private _miniValidatorSet;
@@ -295,6 +297,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     /*----------------- external functions -----------------*/
 
     function commitValidation(uint256 height, bytes32 blockHash, bytes calldata signature) external {
+        if (height > block.number) {
+            revert InvalidBlockNumber();
+        }
         if (blockHash != blockhash(height)) {
             revert InvalidBlockHash();
         }
@@ -413,7 +418,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         ) revert InvalidCommission();
         if (!_checkMoniker(description.moniker)) revert InvalidMoniker();
         // proof-of-possession verify
-        if (!_checkVoteAddress(operatorAddress, voteAddress, blsProof)) revert InvalidVoteAddress();
+        // if (!_checkVoteAddress(operatorAddress, voteAddress, blsProof)) revert InvalidVoteAddress();
 
         // deploy stake credit proxy contract
         address creditContract = _deployStakeCredit(operatorAddress, description.moniker);
@@ -436,7 +441,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         emit Delegated(operatorAddress, operatorAddress, delegation, delegation);
         emit Delegated(operatorAddress, DEAD_ADDRESS, LOCK_AMOUNT, LOCK_AMOUNT);
 
-        IGovToken(GOV_TOKEN_ADDR).sync(creditContract, operatorAddress);
+        // IGovToken(GOV_TOKEN_ADDR).sync(creditContract, operatorAddress);
     }
 
     /**
@@ -704,12 +709,13 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         uint256 _length = _consensusAddrs.length;
         delete _activeMiniValidators;
         for (uint256 i; i < _length; ++i) {
-            if (!_miniValidatorSet.contains(_consensusAddrs[i]) ||
-                consensusToOperator[_consensusAddrs[i]] == address(0) ||
-                _miniValidators[consensusToOperator[_consensusAddrs[i]]].jailed) {
+            address operatorAddress = consensusToOperator[_consensusAddrs[i]];
+            if (!_miniValidatorSet.contains(operatorAddress) ||
+                operatorAddress == address(0) ||
+                _miniValidators[operatorAddress].jailed) {
                 revert InvalidConsensusAddress();
             }
-            _activeMiniValidators.push(_consensusAddrs[i]);
+            _activeMiniValidators.push(operatorAddress);
         }
 
         ISlashIndicator(SLASH_CONTRACT_ADDR).cleanMiniValidator();
@@ -1335,7 +1341,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     function _deployStakeCredit(address operatorAddress, string memory moniker) internal returns (address) {
-        address creditProxy = address(new TransparentUpgradeableProxy(STAKE_CREDIT_ADDR, DEAD_ADDRESS, ""));
+        address creditProxy = address(new TransparentUpgradeableProxy(STAKE_CREDIT_MINI_ADDR, DEAD_ADDRESS, ""));
         IStakeCredit(creditProxy).initialize{ value: msg.value }(operatorAddress, moniker);
         emit StakeCreditInitialized(operatorAddress, creditProxy);
 

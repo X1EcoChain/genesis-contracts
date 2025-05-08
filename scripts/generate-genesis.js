@@ -48,6 +48,7 @@ Promise.all([
   readByteCode('govToken', 'out/GovToken.sol/GovToken.json'),
   readByteCode('timelock', 'out/BSCTimelock.sol/BSCTimelock.json'),
   readByteCode('miniValidators', 'out/MiniValidators.sol/MiniValidators.json'),
+  readByteCode('stakeCreditMini', 'out/StakeCreditMini.sol/StakeCreditMini.json'),
 ]).then((result) => {
   const data = {
     chainId: program.chainId,
