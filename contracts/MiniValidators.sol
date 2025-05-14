@@ -90,17 +90,17 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     error InvalidAgent();
     // @notice signature: 0x682a6e7c
     error InvalidMiniValidator();
-    // @notice signature:
+    // @notice signature: 0xdb8f7672
     error RewardAlreadyDeposited();
-    // @notice signature:
+    // @notice signature: 0x4357d495
     error RewardNotDeposited();
-    // @notice signature:
+    // @notice signature: 0xdff5046d
     error WrongTurn();
-    // @notice signature:
+    // @notice signature: 0x3e068cb6
     error InvalidBlockHash();
-    // @notice signature:
+    // @notice signature: 0x8baa579f
     error InvalidSignature();
-    // @notice signature:
+    // @notice signature: 0x4e47846c
     error InvalidBlockNumber();
 
     /*----------------- storage -----------------*/
@@ -249,6 +249,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     event AgentChanged(address indexed operatorAddress, address indexed oldAgent, address indexed newAgent);
 
     event ActiveMiniValidatorsUpdated();
+    event MiniValidatorSkipped(address indexed operatorAddress, bool slashSuccess);
 
     /*----------------- modifiers -----------------*/
     modifier miniValidatorExist(
@@ -305,13 +306,21 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         }
         Validation storage validation = validations[height];
 
+
+        if (consensusToOperator[msg.sender] == address(0)) {
+            revert InvalidMiniValidator();
+        }
+
         uint256 validatorIndex = height % _activeMiniValidators.length;
+        MiniValidator storage minival = _miniValidators[_activeMiniValidators[validatorIndex]];
         if (validation.state == ValidationState.Skipped) {
             uint256 skipped = height - lastValidationHeight;
             bool inTurn = false;
             for (uint256 i = 0; i < skipped; i++) {
-                if (_activeMiniValidators[validatorIndex + i] == validation.miniValidator) {
+                MiniValidator storage nextMinival = _miniValidators[_activeMiniValidators[validatorIndex + i]];
+                if (nextMinival.consensusAddress == msg.sender) {
                     inTurn = true;
+                    minival = nextMinival;
                     break;
                 }
             }
@@ -320,7 +329,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             }
         } else if (/* validation.miniValidator == address(0) ||  */validation.state != ValidationState.Pending) {
             revert RewardNotDeposited();
-        } else if (_activeMiniValidators[validatorIndex] != validation.miniValidator) {
+        } else if (minival.consensusAddress != msg.sender) {
             revert WrongTurn();
         }
 
@@ -332,26 +341,32 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             }
             if (prevValidation.state == ValidationState.Pending) {
                 prevValidation.state = ValidationState.Skipped;
-                ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(prevValidation.miniValidator);
+                try ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(prevValidation.miniValidator) {
+                    emit MiniValidatorSkipped(prevValidation.miniValidator, true);
+                } catch {
+                    emit MiniValidatorSkipped(prevValidation.miniValidator, false);
+                }
             }
         }
 
-        if (validation.miniValidator != msg.sender) {
-            revert InvalidMiniValidator();
-        }
-
-        // The signature format is: (blockHash, height, timestamp, miniValidator)
-        bytes32 message = ECDSA.toEthSignedMessageHash(abi.encodePacked(blockHash, height, validation.timestamp, validation.miniValidator));
-        if (ECDSA.recover(message, signature) != validation.miniValidator) {
+        // The signature format is: (blockHash, height, timestamp)
+        bytes32 message = getValidationMessage(height, blockHash, validation.timestamp);
+        if (ECDSA.recover(message, signature) != minival.consensusAddress) {
             revert InvalidSignature();
         }
 
-        MiniValidator storage valInfo = _miniValidators[validation.miniValidator];
-        valInfo.lastValidationHeight = height;
+        // Update Mini Validator info
+        minival.lastValidationHeight = height;
 
+        // Claim rewards and update validation data
         _claimReward(height);
+        validation.miniValidator = minival.operatorAddress;
         validation.state = ValidationState.Validated;
         validation.hash = blockHash;
+    }
+
+    function getValidationMessage(uint256 height, bytes32 blockHash, uint256 timestamp) public pure returns (bytes32) {
+        return ECDSA.toEthSignedMessageHash(abi.encode(blockHash, height, timestamp));
     }
 
     /**
@@ -839,7 +854,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         IStakeCredit(valInfo.creditContract).distributeReward{ value: validation.reward }(valInfo.commission.rate);
         emit RewardDistributed(operatorAddress, validation.reward);
 
-        IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**

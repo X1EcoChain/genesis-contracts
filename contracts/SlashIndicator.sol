@@ -354,7 +354,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
      *
      * @param miniValidator The mini validator who should have signed the block
      */
-    function slashMiniValidator(address miniValidator) external onlyInit oncePerBlockMini onlyZeroGasPrice {
+    function slashMiniValidator(address miniValidator) external onlyInit oncePerBlockMini onlyMiniValidatorsContract() {
         if (!IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).isCurrentValidator(miniValidator)) {
             return;
         }
