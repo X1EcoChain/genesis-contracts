@@ -160,6 +160,11 @@
         "name": "commitValidation",
         "inputs": [
             {
+                "name": "height",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
+            {
                 "name": "blockHash",
                 "type": "bytes32",
                 "internalType": "bytes32"
@@ -305,11 +310,6 @@
         "type": "function",
         "name": "depositReward",
         "inputs": [
-            {
-                "name": "blockHash",
-                "type": "bytes32",
-                "internalType": "bytes32"
-            },
             {
                 "name": "height",
                 "type": "uint256",
@@ -862,6 +862,30 @@
     },
     {
         "type": "function",
+        "name": "getValidationMessage",
+        "inputs": [
+            {
+                "name": "height",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
+            {
+                "name": "blockHash",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes32",
+                "internalType": "bytes32"
+            }
+        ],
+        "stateMutability": "pure"
+    },
+    {
+        "type": "function",
         "name": "initialize",
         "inputs": [],
         "outputs": [],
@@ -882,13 +906,13 @@
     },
     {
         "type": "function",
-        "name": "lastValidation",
+        "name": "lastValidationHeight",
         "inputs": [],
         "outputs": [
             {
                 "name": "",
-                "type": "bytes32",
-                "internalType": "bytes32"
+                "type": "uint256",
+                "internalType": "uint256"
             }
         ],
         "stateMutability": "view"
@@ -1229,15 +1253,15 @@
         "inputs": [
             {
                 "name": "",
-                "type": "bytes32",
-                "internalType": "bytes32"
+                "type": "uint256",
+                "internalType": "uint256"
             }
         ],
         "outputs": [
             {
-                "name": "height",
-                "type": "uint256",
-                "internalType": "uint256"
+                "name": "hash",
+                "type": "bytes32",
+                "internalType": "bytes32"
             },
             {
                 "name": "miniValidator",
@@ -1517,6 +1541,25 @@
                 "type": "address",
                 "indexed": true,
                 "internalType": "address"
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "event",
+        "name": "MiniValidatorSkipped",
+        "inputs": [
+            {
+                "name": "operatorAddress",
+                "type": "address",
+                "indexed": true,
+                "internalType": "address"
+            },
+            {
+                "name": "slashSuccess",
+                "type": "bool",
+                "indexed": false,
+                "internalType": "bool"
             }
         ],
         "anonymous": false
@@ -1830,6 +1873,11 @@
     },
     {
         "type": "error",
+        "name": "InvalidBlockNumber",
+        "inputs": []
+    },
+    {
+        "type": "error",
         "name": "InvalidCommission",
         "inputs": []
     },
@@ -1861,6 +1909,11 @@
     {
         "type": "error",
         "name": "InvalidSynPackage",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "InvalidValidatonState",
         "inputs": []
     },
     {
@@ -1948,11 +2001,6 @@
     {
         "type": "error",
         "name": "RewardAlreadyDeposited",
-        "inputs": []
-    },
-    {
-        "type": "error",
-        "name": "RewardNotDeposited",
         "inputs": []
     },
     {

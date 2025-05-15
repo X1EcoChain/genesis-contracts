@@ -92,8 +92,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     error InvalidMiniValidator();
     // @notice signature: 0xdb8f7672
     error RewardAlreadyDeposited();
-    // @notice signature: 0x4357d495
-    error RewardNotDeposited();
+    // @notice signature: 0x5e74d2b0
+    error InvalidValidatonState();
     // @notice signature: 0xdff5046d
     error WrongTurn();
     // @notice signature: 0x3e068cb6
@@ -298,7 +298,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     /*----------------- external functions -----------------*/
 
     function commitValidation(uint256 height, bytes32 blockHash, bytes calldata signature) external {
-        if (height > block.number) {
+        if (height >= block.number || blockhash(height) == bytes32(0)) {
             revert InvalidBlockNumber();
         }
         if (blockHash != blockhash(height)) {
@@ -327,8 +327,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             if (!inTurn) {
                 revert WrongTurn();
             }
-        } else if (/* validation.miniValidator == address(0) ||  */validation.state != ValidationState.Pending) {
-            revert RewardNotDeposited();
+        } else if (validation.state != ValidationState.Pending) {
+            revert InvalidValidatonState();
         } else if (minival.consensusAddress != msg.sender) {
             revert WrongTurn();
         }
@@ -341,16 +341,23 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             }
             if (prevValidation.state == ValidationState.Pending) {
                 prevValidation.state = ValidationState.Skipped;
-                try ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(prevValidation.miniValidator) {
-                    emit MiniValidatorSkipped(prevValidation.miniValidator, true);
+                // Calculate the intended mini validator for the skipped block
+                uint256 prevValidatorIndex = i % _activeMiniValidators.length;
+                address prevMinival = _activeMiniValidators[prevValidatorIndex];
+                // Do not slash yourself
+                if (prevMinival == minival.operatorAddress) {
+                    continue;
+                }
+                try ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(prevMinival) {
+                    emit MiniValidatorSkipped(prevMinival, true);
                 } catch {
-                    emit MiniValidatorSkipped(prevValidation.miniValidator, false);
+                    emit MiniValidatorSkipped(prevMinival, false);
                 }
             }
         }
 
-        // The signature format is: (blockHash, height, timestamp)
-        bytes32 message = getValidationMessage(height, blockHash, validation.timestamp);
+        // The signature format is: (blockHash, height)
+        bytes32 message = getValidationMessage(height, blockHash);
         if (ECDSA.recover(message, signature) != minival.consensusAddress) {
             revert InvalidSignature();
         }
@@ -359,14 +366,21 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         minival.lastValidationHeight = height;
 
         // Claim rewards and update validation data
-        _claimReward(height);
         validation.miniValidator = minival.operatorAddress;
         validation.state = ValidationState.Validated;
         validation.hash = blockHash;
+
+        _claimReward(height);
     }
 
-    function getValidationMessage(uint256 height, bytes32 blockHash, uint256 timestamp) public pure returns (bytes32) {
-        return ECDSA.toEthSignedMessageHash(abi.encode(blockHash, height, timestamp));
+    /**
+     * @dev get the validation message hash to sign
+     * @param height the height of the block to validate
+     * @param blockHash the block hash
+     * @return the validation message hash
+     */
+    function getValidationMessage(uint256 height, bytes32 blockHash) public pure returns (bytes32) {
+        return ECDSA.toEthSignedMessageHash(abi.encode(blockHash, height));
     }
 
     /**
@@ -834,8 +848,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     function _claimReward(uint256 height) internal {
         Validation storage validation = validations[height];
-        if (validation.miniValidator == address(0) || validation.state != ValidationState.Pending) {
-            revert RewardNotDeposited();
+        if (validation.miniValidator == address(0) || validation.reward == 0) {
+            return;
         }
 
         address operatorAddress = validation.miniValidator;
