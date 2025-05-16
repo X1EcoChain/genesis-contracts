@@ -1307,6 +1307,40 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         }
     }
 
+    /**
+     * @notice Get skipped validations in the block heights range
+     *
+     * @param from start block height
+     * @param to end block height
+     *
+     * @return skipped blocks
+     */
+    function getSkippedValidations(uint256 from, uint256 to) external view returns (uint256[] memory) {
+        uint256 skippedValidations = 0;
+        for (uint256 i = from; i < to; i++) {
+            Validation memory validation = validations[i];
+            if (validation.state == ValidationState.Skipped || (
+                    validation.state == ValidationState.Pending &&
+                    validation.timestamp < lastValidationHeight - BREATHE_BLOCK_INTERVAL
+                    )
+                ) {
+                skippedValidations++;
+            }
+        }
+        uint256[] memory skippedBlocks = new uint256[](skippedValidations);
+        for (uint256 i = from; i < to; i++) {
+            Validation memory validation = validations[i];
+            if (validation.state == ValidationState.Skipped || (
+                    validation.state == ValidationState.Pending &&
+                    validation.timestamp < lastValidationHeight - BREATHE_BLOCK_INTERVAL
+                    )
+            ) {
+                skippedBlocks[skippedValidations++] = i;
+            }
+        }
+        return skippedBlocks;
+    }
+
     /*----------------- internal functions -----------------*/
     function _checkMoniker(
         string memory moniker
