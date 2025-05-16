@@ -88,7 +88,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     error InvalidSynPackage();
     // @notice signature: 0xbebdc757
     error InvalidAgent();
-    // @notice signature: 0x682a6e7c
+    // @notice signature: 0x0ef2a8f6
     error InvalidMiniValidator();
     // @notice signature: 0xdb8f7672
     error RewardAlreadyDeposited();
@@ -333,8 +333,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             revert WrongTurn();
         }
 
-        uint256 lookBackUntil = lastValidationHeight - LOOK_BACK_LENGTH - 1;
-        for (uint256 i = lastValidationHeight - 1; i > lookBackUntil; --i) {
+        uint256 lookBackUntil = height - LOOK_BACK_LENGTH - 1;
+        for (uint256 i = height - 1; i > lookBackUntil; --i) {
             Validation storage prevValidation = validations[i];
             if (prevValidation.state == ValidationState.Validated) {
                 break;
@@ -369,6 +369,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         validation.miniValidator = minival.operatorAddress;
         validation.state = ValidationState.Validated;
         validation.hash = blockHash;
+
+        if (height > lastValidationHeight) {
+            lastValidationHeight = height;
+        }
 
         _claimReward(height);
     }
@@ -842,8 +846,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             timestamp: block.timestamp,
             state: ValidationState.Pending
         });
-
-        lastValidationHeight = height;
     }
 
     function _claimReward(uint256 height) internal {
@@ -853,11 +855,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         }
 
         address operatorAddress = validation.miniValidator;
-        if (operatorAddress != msg.sender) {
+        MiniValidator storage valInfo = _miniValidators[operatorAddress];
+        if (valInfo.consensusAddress != msg.sender) {
             revert InvalidMiniValidator();
         }
-
-        MiniValidator storage valInfo = _miniValidators[operatorAddress];
         if (valInfo.creditContract == address(0) || valInfo.jailed) {
             (bool success,) = SYSTEM_REWARD_ADDR.call{ value: validation.reward }("");
             if (!success) revert TransferFailed();
