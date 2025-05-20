@@ -219,8 +219,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     event MiniValidatorCreated(
         address indexed consensusAddress,
         address indexed operatorAddress,
-        address indexed creditContract,
-        bytes voteAddress
+        address indexed creditContract
     );
     event StakeCreditInitialized(address indexed operatorAddress, address indexed creditContract);
     event ConsensusAddressEdited(address indexed operatorAddress, address indexed newConsensusAddress);
@@ -415,15 +414,11 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     /**
      * @param consensusAddress the consensus address of the mini validator
-     * @param voteAddress the vote address of the mini validator
-     * @param blsProof the bls proof of the vote address
      * @param commission the commission of the mini validator
      * @param description the description of the mini validator
      */
     function createMiniValidator(
         address consensusAddress,
-        bytes calldata voteAddress,
-        bytes calldata blsProof,
         Commission calldata commission,
         Description calldata description
     ) external payable whenNotPaused notInBlackList {
@@ -434,9 +429,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         if (consensusToOperator[consensusAddress] != address(0)) {
             revert DuplicateConsensusAddress();
-        }
-        if (voteToOperator[voteAddress] != address(0)) {
-            revert DuplicateVoteAddress();
         }
         bytes32 monikerHash = keccak256(abi.encodePacked(description.moniker));
         if (_monikerSet[monikerHash]) revert DuplicateMoniker();
@@ -450,8 +442,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
                 || commission.maxChangeRate > commission.maxRate
         ) revert InvalidCommission();
         if (!_checkMoniker(description.moniker)) revert InvalidMoniker();
-        // proof-of-possession verify
-        // if (!_checkVoteAddress(operatorAddress, voteAddress, blsProof)) revert InvalidVoteAddress();
 
         // deploy stake credit proxy contract
         address creditContract = _deployStakeCredit(operatorAddress, description.moniker);
@@ -463,14 +453,12 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         valInfo.operatorAddress = operatorAddress;
         valInfo.creditContract = creditContract;
         valInfo.createdTime = block.timestamp;
-        valInfo.voteAddress = voteAddress;
         valInfo.description = description;
         valInfo.commission = commission;
         valInfo.updateTime = block.timestamp;
         consensusToOperator[consensusAddress] = operatorAddress;
-        voteToOperator[voteAddress] = operatorAddress;
 
-        emit MiniValidatorCreated(consensusAddress, operatorAddress, creditContract, voteAddress);
+        emit MiniValidatorCreated(consensusAddress, operatorAddress, creditContract);
         emit Delegated(operatorAddress, operatorAddress, delegation, delegation);
         emit Delegated(operatorAddress, DEAD_ADDRESS, LOCK_AMOUNT, LOCK_AMOUNT);
 
