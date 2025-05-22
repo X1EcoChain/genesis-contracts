@@ -970,9 +970,11 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     /**
      * @dev Felony slash. Only the `SlashIndicator` contract can call this function.
      */
-    function felony(address miniValidator) public {
-        require(msg.sender == SLASH_CONTRACT_ADDR || msg.sender == MINI_VALIDATOR_CONTRACT_ADDR, "only slash or mini validators contract");
+    function felony(address miniValidator) public onlySlash() {
+        _felony(miniValidator);
+    }
 
+    function _felony(address miniValidator) internal {
         address operatorAddress = consensusToOperator[miniValidator];
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
@@ -1409,7 +1411,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         }
         if (IStakeCredit(valInfo.creditContract).getPooledBNB(operatorAddress) < minSelfDelegationBNB) {
             _jailMiniValidator(valInfo, block.timestamp + downtimeJailTime);
-            felony(valInfo.consensusAddress);
+            _felony(valInfo.consensusAddress);
         }
     }
 
