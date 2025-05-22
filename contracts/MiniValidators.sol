@@ -591,10 +591,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         uint256 shares = IStakeCredit(valInfo.creditContract).delegate{ value: bnbAmount }(delegator);
         emit Delegated(operatorAddress, delegator, shares, bnbAmount);
 
-        IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, delegator);
-        if (delegateVotePower) {
-            IGovToken(GOV_TOKEN_ADDR).delegateVote(delegator, operatorAddress);
-        }
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, delegator);
+        // if (delegateVotePower) {
+        //     IGovToken(GOV_TOKEN_ADDR).delegateVote(delegator, operatorAddress);
+        // }
     }
 
     /**
@@ -618,7 +618,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             _checkValidatorSelfDelegation(operatorAddress);
         }
 
-        IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, delegator);
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, delegator);
     }
 
     /**
@@ -669,10 +669,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         address[] memory stakeCredits = new address[](2);
         stakeCredits[0] = srcValInfo.creditContract;
         stakeCredits[1] = dstValInfo.creditContract;
-        IGovToken(GOV_TOKEN_ADDR).syncBatch(stakeCredits, delegator);
-        if (delegateVotePower) {
-            IGovToken(GOV_TOKEN_ADDR).delegateVote(delegator, dstMiniValidator);
-        }
+        // IGovToken(GOV_TOKEN_ADDR).syncBatch(stakeCredits, delegator);
+        // if (delegateVotePower) {
+            // IGovToken(GOV_TOKEN_ADDR).delegateVote(delegator, dstMiniValidator);
+        // }
     }
 
     /**
@@ -877,7 +877,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.DownTime);
 
-        IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**
@@ -909,7 +909,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.MaliciousVote);
 
-        IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**
@@ -943,7 +943,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.DoubleSign);
 
-        IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**
@@ -964,7 +964,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.Misdemeanor);
 
-        IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**
@@ -990,7 +990,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.Felony);
 
-        IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**
