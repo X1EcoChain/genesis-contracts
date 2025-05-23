@@ -118,6 +118,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     uint256 public maxElectedMiniValidators;
     uint256 public unbondPeriod;
     uint256 public redelegateFeeRate;
+    bool public isDelegationEnabled;
 
     // slash params
     uint256 public downtimeSlashAmount;
@@ -279,6 +280,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         maxElectedMiniValidators = 45;
         unbondPeriod = 7 days;
         redelegateFeeRate = 2;
+        isDelegationEnabled = false;
         downtimeSlashAmount = 10 ether;
         felonySlashAmount = 200 ether;
         misdemeanorSlashAmount = 10 ether;
@@ -586,7 +588,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         address delegator = msg.sender;
         MiniValidator memory valInfo = _miniValidators[operatorAddress];
-        if (valInfo.jailed && delegator != operatorAddress) revert OnlySelfDelegation();
+        if ((!isDelegationEnabled || valInfo.jailed) && delegator != operatorAddress) revert OnlySelfDelegation();
 
         uint256 shares = IStakeCredit(valInfo.creditContract).delegate{ value: bnbAmount }(delegator);
         emit Delegated(operatorAddress, delegator, shares, bnbAmount);
@@ -646,7 +648,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         address delegator = msg.sender;
         MiniValidator memory srcValInfo = _miniValidators[srcMiniValidator];
         MiniValidator memory dstValInfo = _miniValidators[dstMiniValidator];
-        if (dstValInfo.jailed && delegator != dstMiniValidator) revert OnlySelfDelegation();
+        if ((!isDelegationEnabled || dstValInfo.jailed) && delegator != dstMiniValidator) revert OnlySelfDelegation();
 
         uint256 bnbAmount = IStakeCredit(srcValInfo.creditContract).unbond(delegator, shares);
         if (bnbAmount < minDelegationBNBChange) revert DelegationAmountTooSmall();
@@ -1034,6 +1036,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
                 revert InvalidValue(key, value);
             }
             redelegateFeeRate = newRedelegateFeeRate;
+        } else if (key.compareStrings("isDelegationEnabled")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            isDelegationEnabled = value.bytesToBool(32);
         } else if (key.compareStrings("downtimeSlashAmount")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newDowntimeSlashAmount = value.bytesToUint256(32);

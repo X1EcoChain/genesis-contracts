@@ -474,7 +474,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
 
         address delegator = msg.sender;
         Validator memory valInfo = _validators[operatorAddress];
-        if ((isDelegationEnabled || valInfo.jailed) && delegator != operatorAddress) revert OnlySelfDelegation();
+        if ((!isDelegationEnabled || valInfo.jailed) && delegator != operatorAddress) revert OnlySelfDelegation();
 
         uint256 shares = IStakeCredit(valInfo.creditContract).delegate{ value: bnbAmount }(delegator);
         emit Delegated(operatorAddress, delegator, shares, bnbAmount);
@@ -534,7 +534,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         address delegator = msg.sender;
         Validator memory srcValInfo = _validators[srcValidator];
         Validator memory dstValInfo = _validators[dstValidator];
-        if ((isDelegationEnabled || dstValInfo.jailed) && delegator != dstValidator) revert OnlySelfDelegation();
+        if ((!isDelegationEnabled || dstValInfo.jailed) && delegator != dstValidator) revert OnlySelfDelegation();
 
         uint256 bnbAmount = IStakeCredit(srcValInfo.creditContract).unbond(delegator, shares);
         if (bnbAmount < minDelegationBNBChange) revert DelegationAmountTooSmall();

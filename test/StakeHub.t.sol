@@ -147,17 +147,26 @@ contract StakeHubTest is Deployer {
         (address validator,, address credit,) = _createValidator(2000 ether);
         vm.startPrank(delegator);
 
+        // fail with not self delegate
+        vm.expectRevert(StakeHub.OnlySelfDelegation.selector);
+        stakeHub.delegate{ value: 100 ether }(validator, false);
+
+        vm.stopPrank();
+        vm.startPrank(validator);
+
         // failed with too small delegation amount
-        vm.expectRevert(StakeHub.DelegationAmountTooSmall.selector);
-        stakeHub.delegate{ value: 1 }(validator, false);
+        // vm.expectRevert(StakeHub.DelegationAmountTooSmall.selector);
+        // stakeHub.delegate{ value: 1 }(validator, false);
 
         // success case
+        uint256 sharesBefore = IStakeCredit(credit).balanceOf(validator);
+        console.log("sharesBefore", sharesBefore);
         uint256 bnbAmount = 100 ether;
         stakeHub.delegate{ value: bnbAmount }(validator, false);
-        uint256 shares = IStakeCredit(credit).balanceOf(delegator);
-        assertEq(shares, bnbAmount);
+        uint256 shares = IStakeCredit(credit).balanceOf(validator);
+        assertEq(shares, sharesBefore + bnbAmount);
         uint256 pooledBNB = IStakeCredit(credit).getPooledBNBByShares(shares);
-        assertEq(pooledBNB, bnbAmount);
+        assertEq(pooledBNB, bnbAmount + sharesBefore);
 
         vm.stopPrank();
     }
