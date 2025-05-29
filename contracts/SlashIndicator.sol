@@ -17,8 +17,8 @@ import "./lib/0.6.x/RLPEncode.sol";
 contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
     using RLPEncode for *;
 
-    uint256 public constant MISDEMEANOR_THRESHOLD = 50;
-    uint256 public constant FELONY_THRESHOLD = 150;
+    uint256 public constant MISDEMEANOR_THRESHOLD = 10;
+    uint256 public constant FELONY_THRESHOLD = 1000;
     uint256 public constant DECREASE_RATE = 4;
 
     // State of the contract

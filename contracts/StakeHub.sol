@@ -249,14 +249,14 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         transferGasLimit = 5000;
         minSelfDelegationBNB = 2_000 ether;
         minDelegationBNBChange = 1 ether;
-        maxElectedValidators = 45;
+        maxElectedValidators = 25;
         unbondPeriod = 7 days;
         redelegateFeeRate = 2;
         isDelegationEnabled = false;
         downtimeSlashAmount = 10 ether;
         felonySlashAmount = 200 ether;
-        downtimeJailTime = 2 days;
-        felonyJailTime = 30 days;
+        downtimeJailTime = 1 hours;
+        felonyJailTime = 1 days;
         maxFelonyBetweenBreatheBlock = 2;
         // Different address will be set depending on the environment
         __Protectable_init_unchained(0x08E68Ec70FA3b629784fDB28887e206ce8561E08);

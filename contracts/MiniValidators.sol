@@ -10,6 +10,7 @@ import "./SystemV2.sol";
 import "./extension/Protectable.sol";
 import "./interface/0.8.x/IBSCValidatorSet.sol";
 import "./interface/0.8.x/IGovToken.sol";
+import "./interface/0.8.x/IStakeHub.sol";
 import "./interface/0.8.x/IStakeCredit.sol";
 import "./interface/0.8.x/ISlashIndicator.sol";
 import "./lib/0.8.x/Utils.sol";
@@ -26,8 +27,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     address public constant DEAD_ADDRESS = address(0xdEaD);
     uint256 public constant LOCK_AMOUNT = 1 ether;
     uint256 public constant REDELEGATE_FEE_RATE_BASE = 100000; // 100%
-
-    uint256 public constant BREATHE_BLOCK_INTERVAL = 1 days;
 
     uint256 public constant INIT_NUM_OF_ACTIVE_MINI_VALIDATORS = 21;
 
@@ -277,21 +276,21 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         transferGasLimit = 5000;
         minSelfDelegationBNB = 2_000 ether;
         minDelegationBNBChange = 1 ether;
-        maxElectedMiniValidators = 45;
+        maxElectedMiniValidators = 450;
         unbondPeriod = 7 days;
         redelegateFeeRate = 2;
         isDelegationEnabled = false;
         downtimeSlashAmount = 10 ether;
         felonySlashAmount = 200 ether;
         misdemeanorSlashAmount = 10 ether;
-        downtimeJailTime = 2 days;
-        felonyJailTime = 30 days;
-        misdemeanorJailTime = 1 days;
+        downtimeJailTime = 1 hours;
+        felonyJailTime = 1 days;
+        misdemeanorJailTime = 1 hours;
         maxFelonyBetweenBreatheBlock = 2;
 
         // numOfMiniValidators = 0;
         maxNumOfMiniValidators = 512;
-        maxNumOfActiveMiniValidators = INIT_NUM_OF_ACTIVE_MINI_VALIDATORS;
+        maxNumOfActiveMiniValidators = 450;
         // Different address will be set depending on the environment
         __Protectable_init_unchained(0x08E68Ec70FA3b629784fDB28887e206ce8561E08);
     }
@@ -480,7 +479,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         address operatorAddress = _bep410MsgSender();
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
-        if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
+        if (valInfo.updateTime + IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL() > block.timestamp) revert UpdateTooFrequently();
 
         consensusExpiration[valInfo.consensusAddress] = block.timestamp;
         valInfo.consensusAddress = newConsensusAddress;
@@ -498,7 +497,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     ) external whenNotPaused notInBlackList miniValidatorExist(_bep410MsgSender()) {
         address operatorAddress = _bep410MsgSender();
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
-        if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
+        if (valInfo.updateTime + IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL() > block.timestamp) revert UpdateTooFrequently();
 
         if (commissionRate > valInfo.commission.maxRate) revert InvalidCommission();
         uint256 changeRate = commissionRate >= valInfo.commission.rate
@@ -521,7 +520,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     ) external whenNotPaused notInBlackList miniValidatorExist(_bep410MsgSender()) {
         address operatorAddress = _bep410MsgSender();
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
-        if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
+        if (valInfo.updateTime + IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL() > block.timestamp) revert UpdateTooFrequently();
 
         description.moniker = valInfo.description.moniker;
         valInfo.description = description;
@@ -546,7 +545,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         }
 
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
-        if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
+        if (valInfo.updateTime + IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL() > block.timestamp) revert UpdateTooFrequently();
 
         voteExpiration[valInfo.voteAddress] = block.timestamp;
         valInfo.voteAddress = newVoteAddress;
@@ -892,13 +891,14 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
 
-        uint256 index = block.timestamp / BREATHE_BLOCK_INTERVAL;
+        uint256 breatheBlockInterval = IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
+        uint256 index = block.timestamp / breatheBlockInterval;
         // This is to prevent many honest mini validators being slashed at the same time because of implementation bugs
         if (_felonyMap[index] >= maxFelonyBetweenBreatheBlock) revert NoMoreFelonyAllowed();
         _felonyMap[index] += 1;
 
         // check if the voteAddress has already expired
-        if (voteExpiration[voteAddress] != 0 && voteExpiration[voteAddress] + BREATHE_BLOCK_INTERVAL < block.timestamp)
+        if (voteExpiration[voteAddress] != 0 && voteExpiration[voteAddress] + breatheBlockInterval < block.timestamp)
         {
             revert VoteAddressExpired();
         }
@@ -924,7 +924,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
 
-        uint256 index = block.timestamp / BREATHE_BLOCK_INTERVAL;
+        uint256 breatheBlockInterval = IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
+        uint256 index = block.timestamp / breatheBlockInterval;
         // This is to prevent many honest mini validators being slashed at the same time because of implementation bugs
         if (_felonyMap[index] >= maxFelonyBetweenBreatheBlock) revert NoMoreFelonyAllowed();
         _felonyMap[index] += 1;
@@ -932,7 +933,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         // check if the consensusAddress has already expired
         if (
             consensusExpiration[consensusAddress] != 0
-                && consensusExpiration[consensusAddress] + BREATHE_BLOCK_INTERVAL < block.timestamp
+                && consensusExpiration[consensusAddress] + breatheBlockInterval < block.timestamp
         ) {
             revert ConsensusAddressExpired();
         }
@@ -1316,7 +1317,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             Validation memory validation = validations[i];
             if (validation.state == ValidationState.Skipped || (
                     validation.state == ValidationState.Pending &&
-                    validation.timestamp < lastValidationHeight - BREATHE_BLOCK_INTERVAL
+                    validation.timestamp < lastValidationHeight
                     )
                 ) {
                 skippedValidations++;
@@ -1327,7 +1328,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             Validation memory validation = validations[i];
             if (validation.state == ValidationState.Skipped || (
                     validation.state == ValidationState.Pending &&
-                    validation.timestamp < lastValidationHeight - BREATHE_BLOCK_INTERVAL
+                    validation.timestamp < lastValidationHeight
                     )
             ) {
                 skippedBlocks[skippedValidations++] = i;
