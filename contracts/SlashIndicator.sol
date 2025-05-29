@@ -190,6 +190,14 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         _downtimeSlash(validator, count, shouldRevert);
     }
 
+    function downtimeSlashMini(
+        address miniValidator,
+        uint256 count,
+        bool shouldRevert
+    ) external override onlyMiniValidatorsContract {
+        _downtimeSlashMini(miniValidator, count, shouldRevert);
+    }
+
     function _downtimeSlash(address validator, uint256 count, bool shouldRevert) internal {
         if (shouldRevert) {
             IStakeHub(STAKE_HUB_ADDR).downtimeSlash(validator);
@@ -199,6 +207,19 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
                 emit failedFelony(validator, count, bytes(reason));
             } catch (bytes memory lowLevelData) {
                 emit failedFelony(validator, count, lowLevelData);
+            }
+        }
+    }
+
+    function _downtimeSlashMini(address miniValidator, uint256 count, bool shouldRevert) internal {
+        if (shouldRevert) {
+            IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).downtimeSlash(miniValidator);
+        } else {
+            try IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).downtimeSlash(miniValidator) { }
+            catch Error(string memory reason) {
+                emit failedFelony(miniValidator, count, bytes(reason));
+            } catch (bytes memory lowLevelData) {
+                emit failedFelony(miniValidator, count, lowLevelData);
             }
         }
     }
@@ -349,7 +370,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         }
     }
 
-/**
+    /**
      * @dev Slash the mini validator who should have signed the block
      *
      * @param miniValidator The mini validator who should have signed the block
@@ -370,7 +391,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         if (indicator.count % felonyThreshold == 0) {
             indicator.count = 0;
             IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).felony(miniValidator);
-            _downtimeSlash(miniValidator, indicator.count, false);
+            _downtimeSlashMini(miniValidator, indicator.count, false);
         } else if (indicator.count % misdemeanorThreshold == 0) {
             IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).misdemeanor(miniValidator);
         }

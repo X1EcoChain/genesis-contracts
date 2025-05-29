@@ -285,9 +285,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         unbondPeriod = 7 days;
         redelegateFeeRate = 2;
         isDelegationEnabled = false;
-        downtimeSlashAmount = 10 ether;
-        felonySlashAmount = 200 ether;
-        misdemeanorSlashAmount = 10 ether;
+        downtimeSlashAmount = 0 ether;
+        felonySlashAmount = 0 ether;
+        misdemeanorSlashAmount = 0 ether;
         downtimeJailTime = 1 hours;
         felonyJailTime = 1 days;
         misdemeanorJailTime = 1 hours;
@@ -904,80 +904,12 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
 
-        // slash
-        uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(downtimeSlashAmount);
+        // slashing is disabled
+        // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(downtimeSlashAmount);
         uint256 jailUntil = block.timestamp + downtimeJailTime;
         _jailMiniValidator(valInfo, jailUntil);
 
-        emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.DownTime);
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
-    }
-
-    /**
-     * @dev Malicious vote slash. Only the `SlashIndicator` contract can call this function.
-     */
-    function maliciousVoteSlash(
-        bytes calldata voteAddress
-    ) external onlySlash whenNotPaused {
-        address operatorAddress = voteToOperator[voteAddress];
-        if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
-        MiniValidator storage valInfo = _miniValidators[operatorAddress];
-
-        uint256 breatheBlockInterval = IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
-        uint256 index = block.timestamp / breatheBlockInterval;
-        // This is to prevent many honest mini validators being slashed at the same time because of implementation bugs
-        if (_felonyMap[index] >= maxFelonyBetweenBreatheBlock) revert NoMoreFelonyAllowed();
-        _felonyMap[index] += 1;
-
-        // check if the voteAddress has already expired
-        if (voteExpiration[voteAddress] != 0 && voteExpiration[voteAddress] + breatheBlockInterval < block.timestamp)
-        {
-            revert VoteAddressExpired();
-        }
-
-        // slash
-        (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(operatorAddress, SlashType.MaliciousVote);
-        if (!canSlash) revert AlreadySlashed();
-        uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(felonySlashAmount);
-        _jailMiniValidator(valInfo, jailUntil);
-
-        emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.MaliciousVote);
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
-    }
-
-    /**
-     * @dev Double sign slash. Only the `SlashIndicator` contract can call this function.
-     */
-    function doubleSignSlash(
-        address consensusAddress
-    ) external onlySlash whenNotPaused {
-        address operatorAddress = consensusToOperator[consensusAddress];
-        if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
-        MiniValidator storage valInfo = _miniValidators[operatorAddress];
-
-        uint256 breatheBlockInterval = IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
-        uint256 index = block.timestamp / breatheBlockInterval;
-        // This is to prevent many honest mini validators being slashed at the same time because of implementation bugs
-        if (_felonyMap[index] >= maxFelonyBetweenBreatheBlock) revert NoMoreFelonyAllowed();
-        _felonyMap[index] += 1;
-
-        // check if the consensusAddress has already expired
-        if (
-            consensusExpiration[consensusAddress] != 0
-                && consensusExpiration[consensusAddress] + breatheBlockInterval < block.timestamp
-        ) {
-            revert ConsensusAddressExpired();
-        }
-
-        // slash
-        (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(operatorAddress, SlashType.DoubleSign);
-        if (!canSlash) revert AlreadySlashed();
-        uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(felonySlashAmount);
-        _jailMiniValidator(valInfo, jailUntil);
-
-        emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.DoubleSign);
+        emit MiniValidatorSlashed(operatorAddress, jailUntil, 0, SlashType.DownTime);
 
         // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
@@ -995,10 +927,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         // slash
         uint256 jailUntil = block.timestamp + misdemeanorJailTime;
-        uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(misdemeanorSlashAmount);
+        // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(misdemeanorSlashAmount);
         _jailMiniValidator(valInfo, jailUntil);
 
-        emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.Misdemeanor);
+        emit MiniValidatorSlashed(operatorAddress, jailUntil, 0, SlashType.Misdemeanor);
 
         // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
@@ -1021,10 +953,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         // slash
         (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(operatorAddress, SlashType.Felony);
         if (!canSlash) revert AlreadySlashed();
-        uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(felonySlashAmount);
+        // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(felonySlashAmount);
         _jailMiniValidator(valInfo, jailUntil);
 
-        emit MiniValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.Felony);
+        emit MiniValidatorSlashed(operatorAddress, jailUntil, 0, SlashType.Felony);
 
         // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }

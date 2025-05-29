@@ -6,4 +6,5 @@ interface ISlashIndicator {
     function downtimeSlash(address validator, uint256 count, bool shouldRevert) external;
     function sendFelonyPackage(address validator) external;
     function getSlashThresholds() external view returns (uint256, uint256);
+    function downtimeSlashMini(address miniValidator, uint256 count, bool shouldRevert) external;
 }
