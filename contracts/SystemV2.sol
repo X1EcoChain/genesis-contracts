@@ -57,6 +57,11 @@ contract SystemV2 {
         _;
     }
 
+    modifier onlyOwner() {
+        if (msg.sender != OWNER_ADDR) revert OnlySystemContract(OWNER_ADDR);
+        _;
+    }
+
     modifier onlyGovernor() {
         if (msg.sender != GOVERNOR_ADDR) revert OnlySystemContract(GOVERNOR_ADDR);
         _;

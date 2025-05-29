@@ -156,6 +156,11 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     // agent => validator operator address
     mapping(address => address) public agentToOperator;
 
+    // key is the `consensusAddress` of `Validator`,
+    // only whitelisted mini validators can be added to the active mini validator set
+    mapping(address => bool) public miniValidatorWhitelist;
+    uint256 public numOfWhitelistedMiniValidators;
+
     // block height => validation data
     mapping(uint256 => Validation) public validations;
     // last validation block height
@@ -721,6 +726,30 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         IGovToken(GOV_TOKEN_ADDR).syncBatch(stakeCredits, account);
     }
 
+    /**
+     * @dev Add mini validators to the whitelist
+     */
+    function addToMiniValidatorWhitelist(address[] memory _consensusAddrs) public onlyOwner {
+        for (uint256 i; i < _consensusAddrs.length; ++i) {
+            if (!miniValidatorWhitelist[_consensusAddrs[i]]) {
+                numOfWhitelistedMiniValidators++;
+            }
+            miniValidatorWhitelist[_consensusAddrs[i]] = true;
+        }
+    }
+
+    /**
+     * @dev Remove mini validators from the whitelist
+     */
+    function removeFromMiniValidatorWhitelist(address[] memory _consensusAddrs) public onlyOwner {
+        for (uint256 i; i < _consensusAddrs.length; ++i) {
+            if (miniValidatorWhitelist[_consensusAddrs[i]]) {
+                numOfWhitelistedMiniValidators--;
+            }
+            miniValidatorWhitelist[_consensusAddrs[i]] = false;
+        }
+    }
+
     /*----------------- system functions -----------------*/
     /**
      * @dev Update mini validator set method.
@@ -737,6 +766,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
                 _miniValidators[operatorAddress].jailed) {
                 revert InvalidConsensusAddress();
             }
+            if (!miniValidatorWhitelist[_consensusAddrs[i]]) {
+                continue;
+            }
+
             _activeMiniValidators.push(operatorAddress);
         }
 
