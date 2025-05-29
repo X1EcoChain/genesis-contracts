@@ -216,15 +216,13 @@ def generate_gov_hub():
     )
 
 def generate_mini_validators(
-    breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
-    stake_hub_protector
+    init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
 ):
     contract = "MiniValidators.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
-    replace_parameter(contract, "uint256 public constant BREATHE_BLOCK_INTERVAL", f"{breathe_block_interval}")
     replace_parameter(contract, "uint256 public constant INIT_NUM_OF_ACTIVE_MINI_VALIDATORS", f"{init_num_of_active_mini_validators}")
 
     replace(contract, r"maxElectedMiniValidators = .*;", f"maxElectedMiniValidators = {max_elected_mini_validators};")
@@ -294,8 +292,7 @@ def mainnet():
     )
     generate_timelock(init_minimal_delay)
     generate_mini_validators(
-        breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        stake_hub_protector
+        init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
     )
 
     generate_genesis()
@@ -355,8 +352,7 @@ def testnet():
     )
     generate_timelock(init_minimal_delay)
     generate_mini_validators(
-        breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        stake_hub_protector
+        init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
     )
 
     generate_genesis("./genesis-testnet.json")
@@ -432,8 +428,7 @@ def dev(
     )
     generate_timelock(init_minimal_delay)
     generate_mini_validators(
-        breathe_block_interval, init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        stake_hub_protector
+        init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
     )
 
     generate_genesis()
