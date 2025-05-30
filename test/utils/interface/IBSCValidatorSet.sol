@@ -12,6 +12,7 @@ interface BSCValidatorSet {
     event failReasonWithStr(string message);
     event feeBurned(uint256 amount);
     event finalityRewardDeposit(address indexed validator, uint256 amount);
+    event miniValidatorReward(uint256 amount);
     event paramChange(string key, bytes value);
     event systemTransfer(uint256 amount);
     event tmpValidatorSetUpdated(uint256 validatorsNum);
@@ -27,43 +28,34 @@ interface BSCValidatorSet {
 
     receive() external payable;
 
-    function BIND_CHANNELID() external view returns (uint8);
     function BLOCK_FEES_RATIO_SCALE() external view returns (uint256);
     function BURN_ADDRESS() external view returns (address);
     function CODE_OK() external view returns (uint32);
-    function DUSTY_INCOMING() external view returns (uint256);
     function EPOCH() external view returns (uint256);
-    function ERROR_FAIL_CHECK_VALIDATORS() external view returns (uint32);
-    function ERROR_FAIL_DECODE() external view returns (uint32);
-    function ERROR_LEN_OF_VAL_MISMATCH() external view returns (uint32);
-    function ERROR_RELAYFEE_TOO_LARGE() external view returns (uint32);
-    function ERROR_UNKNOWN_PACKAGE_TYPE() external view returns (uint32);
-    function EXPIRE_TIME_SECOND_GAP() external view returns (uint256);
     function GOVERNOR_ADDR() external view returns (address);
     function GOV_HUB_ADDR() external view returns (address);
     function GOV_TOKEN_ADDR() external view returns (address);
     function INIT_BURN_RATIO() external view returns (uint256);
     function INIT_MAINTAIN_SLASH_SCALE() external view returns (uint256);
     function INIT_MAX_NUM_OF_MAINTAINING() external view returns (uint256);
+    function INIT_MINI_VALIDATOR_RATIO() external view returns (uint256);
     function INIT_NUM_OF_CABINETS() external view returns (uint256);
     function INIT_SYSTEM_REWARD_RATIO() external view returns (uint256);
     function INIT_VALIDATORSET_BYTES() external view returns (bytes memory);
-    function JAIL_MESSAGE_TYPE() external view returns (uint8);
-    function MAX_NUM_OF_VALIDATORS() external view returns (uint256);
     function MAX_SYSTEM_REWARD_BALANCE() external view returns (uint256);
-    function PRECISION() external view returns (uint256);
+    function MINI_VALIDATOR_CONTRACT_ADDR() external view returns (address);
+    function OWNER_ADDR() external view returns (address);
     function SLASH_CONTRACT_ADDR() external view returns (address);
     function STAKE_CREDIT_ADDR() external view returns (address);
+    function STAKE_CREDIT_MINI_ADDR() external view returns (address);
     function STAKE_HUB_ADDR() external view returns (address);
     function SYSTEM_REWARD_ADDR() external view returns (address);
     function TIMELOCK_ADDR() external view returns (address);
-    function VALIDATORS_UPDATE_MESSAGE_TYPE() external view returns (uint8);
     function VALIDATOR_CONTRACT_ADDR() external view returns (address);
+    function addToValidatorWhitelist(address[] memory _consensusAddrs) external;
     function alreadyInit() external view returns (bool);
-    function systemRewardAntiMEVRatio() external view returns (uint256);
     function bscChainID() external view returns (uint16);
     function burnRatio() external view returns (uint256);
-    function burnRatioInitialized() external view returns (bool);
     function canEnterMaintenance(uint256 index) external view returns (bool);
     function currentValidatorSet(uint256)
         external
@@ -91,11 +83,7 @@ interface BSCValidatorSet {
     function getTurnLength() external view returns (uint256);
     function getValidators() external view returns (address[] memory);
     function getWorkingValidatorCount() external view returns (uint256 workingValidatorCount);
-    function handleAckPackage(uint8 channelId, bytes memory msgBytes) external;
-    function handleFailAckPackage(uint8 channelId, bytes memory msgBytes) external;
-    function handleSynPackage(uint8, bytes memory msgBytes) external returns (bytes memory responsePayload);
     function init() external;
-    function systemRewardBaseRatio() external view returns (uint256);
     function isCurrentValidator(address validator) external view returns (bool);
     function isMonitoredForMaliciousVote(bytes memory voteAddr) external view returns (bool);
     function isSystemRewardIncluded() external view returns (bool);
@@ -104,14 +92,18 @@ interface BSCValidatorSet {
     function maxNumOfCandidates() external view returns (uint256);
     function maxNumOfMaintaining() external view returns (uint256);
     function maxNumOfWorkingCandidates() external view returns (uint256);
+    function miniValidatorRatio() external view returns (uint256);
     function misdemeanor(address validator) external;
     function numOfCabinets() external view returns (uint256);
     function numOfJailed() external view returns (uint256);
     function numOfMaintaining() external view returns (uint256);
+    function numOfWhitelistedValidators() external view returns (uint256);
     function previousBalanceOfSystemReward() external view returns (uint256);
     function previousHeight() external view returns (uint256);
     function previousVoteAddrFullSet(uint256) external view returns (bytes memory);
-    function removeTmpMigratedValidator(address validator) external;
+    function removeFromValidatorWhitelist(address[] memory _consensusAddrs) external;
+    function systemRewardAntiMEVRatio() external view returns (uint256);
+    function systemRewardBaseRatio() external view returns (uint256);
     function totalInComing() external view returns (uint256);
     function turnLength() external view returns (uint256);
     function updateParam(string memory key, bytes memory value) external;
@@ -124,4 +116,5 @@ interface BSCValidatorSet {
         external
         view
         returns (uint256 enterMaintenanceHeight, bool isMaintaining, bytes memory voteAddress);
+    function validatorWhitelist(address) external view returns (bool);
 }

@@ -11,6 +11,8 @@ import "./interface/IStakeCredit.sol";
 import "./interface/IBSCGovernor.sol";
 import "./interface/IGovToken.sol";
 import "./interface/IBSCTimelock.sol";
+import "./interface/IMiniValidators.sol";
+import "./interface/IOwner.sol";
 import "./RLPEncode.sol";
 import "./RLPDecode.sol";
 
@@ -27,7 +29,9 @@ contract Deployer is Test {
     address payable public constant GOVERNOR_ADDR = payable(0x0000000000000000000000000000000000002004);
     address public constant GOV_TOKEN_ADDR = payable(0x0000000000000000000000000000000000002005);
     address payable public constant TIMELOCK_ADDR = payable(0x0000000000000000000000000000000000002006);
-    address payable public constant OWNER_ADDR = payable(0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394);
+    address payable public constant MINI_VALIDATORS_ADDR = payable(0x0000000000000000000000000000000000003001);
+    address payable public constant STAKE_CREDIT_MINI_ADDR = payable(0x0000000000000000000000000000000000003002);
+    address payable public constant OWNER_ADDR = payable(0x0000000000000000000000000000000000003003);
 
     BSCValidatorSet public bscValidatorSet;
     SlashIndicator public slashIndicator;
@@ -38,6 +42,9 @@ contract Deployer is Test {
     BSCGovernor public governor;
     GovToken public govToken;
     BSCTimelock public timelock;
+    MiniValidators public miniValidators;
+    StakeCredit public stakeCreditMini;
+    Owner public owner;
 
     address payable public relayer;
 
@@ -48,7 +55,7 @@ contract Deployer is Test {
     constructor() {
         // please use the following command to run the test on mainnet fork instead: forge test --rpc-url ${fork_url}
         // vm.createSelectFork("bsc");
-        assertEq(block.chainid, 56);
+        assertEq(block.chainid, 31337);
 
         // setup system contracts
         bscValidatorSet = BSCValidatorSet(VALIDATOR_CONTRACT_ADDR);
@@ -69,6 +76,12 @@ contract Deployer is Test {
         vm.label(address(govToken), "GovToken");
         timelock = BSCTimelock(TIMELOCK_ADDR);
         vm.label(address(timelock), "BSCTimelock");
+        miniValidators = MiniValidators(MINI_VALIDATORS_ADDR);
+        vm.label(address(miniValidators), "MiniValidators");
+        stakeCreditMini = StakeCredit(STAKE_CREDIT_MINI_ADDR);
+        vm.label(address(stakeCreditMini), "StakeCreditMini");
+        owner = Owner(OWNER_ADDR);
+        vm.label(address(owner), "Owner");
 
         // set the latest code
         bytes memory deployedCode = vm.getDeployedCode("BSCValidatorSet.sol:BSCValidatorSet");
@@ -89,6 +102,12 @@ contract Deployer is Test {
         vm.etch(GOV_TOKEN_ADDR, deployedCode);
         deployedCode = vm.getDeployedCode("BSCTimelock.sol:BSCTimelock");
         vm.etch(TIMELOCK_ADDR, deployedCode);
+        deployedCode = vm.getDeployedCode("MiniValidators.sol:MiniValidators");
+        vm.etch(MINI_VALIDATORS_ADDR, deployedCode);
+        deployedCode = vm.getDeployedCode("StakeCredit.sol:StakeCredit");
+        vm.etch(STAKE_CREDIT_MINI_ADDR, deployedCode);
+        deployedCode = vm.getDeployedCode("Owner.sol:Owner");
+        vm.etch(OWNER_ADDR, deployedCode);
 
         bscValidatorSet.init();
 
