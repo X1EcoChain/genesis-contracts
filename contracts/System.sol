@@ -1,6 +1,7 @@
 pragma solidity 0.6.4;
 
 import "./interface/0.6.x/ISystemReward.sol";
+import "./interface/0.6.x/IOwner.sol";
 
 contract System {
     bool public alreadyInit;
@@ -19,7 +20,7 @@ contract System {
     address public constant MINI_VALIDATOR_CONTRACT_ADDR = 0x0000000000000000000000000000000000003001;
     // address public constant STAKE_HUB_MINI_ADDR = 0x0000000000000000000000000000000000003002;
     address public constant STAKE_CREDIT_MINI_ADDR = 0x0000000000000000000000000000000000003002;
-    address public constant OWNER_ADDR = 0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394;
+    address public constant OWNER_ADDR = 0x0000000000000000000000000000000000003003;
 
     modifier onlyCoinbase() {
         require(msg.sender == block.coinbase, "the message sender must be the block producer");
@@ -52,7 +53,7 @@ contract System {
     }
 
     modifier onlyOwner() {
-        require(msg.sender == OWNER_ADDR, "the message sender must be owner");
+        require(msg.sender == IOwner(OWNER_ADDR).owner(), "the message sender must be owner");
         _;
     }
 

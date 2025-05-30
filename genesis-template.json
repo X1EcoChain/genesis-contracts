@@ -87,6 +87,10 @@
     "0x0000000000000000000000000000000000003002": {
       "balance": "0x0",
       "code": "{{stakeCreditMini}}"
+    },
+    "0x0000000000000000000000000000000000003003": {
+      "balance": "0x0",
+      "code": "{{owner}}"
     }
     {% for v in initHolders %},
     "{{ v.address.replace('0x', '') }}": {

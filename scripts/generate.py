@@ -155,23 +155,27 @@ def generate_timelock(init_minimal_delay):
 
     replace_parameter(contract, "uint256 private constant INIT_MINIMAL_DELAY", f"{init_minimal_delay}")
 
+def generate_owner(owner_address):
+    contract = "Owner.sol"
+    backup_file(
+        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
+    )
 
-def generate_system(owner_address):
+    replace_parameter(contract, "address private constant INITIAL_OWNER", f"{owner_address}")
+
+def generate_system():
     contract = "System.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
     replace_parameter(contract, "uint16 public constant bscChainID", f"0x{hex_chain_id}")
-    replace_parameter(contract, "address public constant OWNER_ADDR", f"{owner_address}")
 
-def generate_systemV2(owner_address):
+def generate_systemV2():
     contract = "SystemV2.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
-
-    replace_parameter(contract, "address internal constant OWNER_ADDR", f"{owner_address}")
 
 def generate_system_reward():
     if network == "dev":
@@ -276,8 +280,9 @@ def mainnet():
     token_recover_portal_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
     owner_address = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
 
-    generate_system(owner_address)
-    generate_systemV2(owner_address)
+    generate_owner(owner_address)
+    generate_system()
+    generate_systemV2()
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
@@ -336,8 +341,9 @@ def testnet():
     init_num_of_active_mini_validators = "10"
     max_elected_mini_validators = "200"
 
-    generate_system(owner_address)
-    generate_systemV2(owner_address)
+    generate_owner(owner_address)
+    generate_system()
+    generate_systemV2()
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
@@ -412,8 +418,9 @@ def dev(
     except subprocess.CalledProcessError as e:
         raise Exception(f"Error getting init_validatorset_bytes: {e}")
 
-    generate_system(owner_address)
-    generate_systemV2(owner_address)
+    generate_owner(owner_address)
+    generate_system()
+    generate_systemV2()
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
