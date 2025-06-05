@@ -30,7 +30,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     uint256 public constant INIT_NUM_OF_ACTIVE_MINI_VALIDATORS = 21;
 
-    uint256 private constant LOOK_BACK_LENGTH = 10;
+    uint256 private constant LOOK_BACK_LENGTH = 20;
+    uint256 public constant VALIDATION_GRACE_BLOCKS = 10;
 
     // receive fund status
     uint8 private constant _DISABLE = 0;
@@ -165,6 +166,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     mapping(uint256 => Validation) public validations;
     // last validation block height
     uint256 public lastValidationHeight;
+    // last active mini validator set update block height
+    uint256 public lastSetUpdateHeight;
 
     /*----------------- structs and events -----------------*/
     enum ValidationState {
@@ -318,11 +321,15 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         uint256 validatorIndex = height % _activeMiniValidators.length;
         MiniValidator storage minival = _miniValidators[_activeMiniValidators[validatorIndex]];
-        if (validation.state == ValidationState.Skipped) {
-            uint256 skipped = height - lastValidationHeight;
+        if (isValidationSkipped(height)) {
+            uint256 skipped = lastValidationHeight - height;
+            if (skipped > _activeMiniValidators.length) {
+                skipped = _activeMiniValidators.length;
+            }
             bool inTurn = false;
             for (uint256 i = 0; i < skipped; i++) {
-                MiniValidator storage nextMinival = _miniValidators[_activeMiniValidators[validatorIndex + i]];
+                uint256 nextValidatorIndex = (validatorIndex + i) % _activeMiniValidators.length;
+                MiniValidator storage nextMinival = _miniValidators[_activeMiniValidators[nextValidatorIndex]];
                 if (nextMinival.consensusAddress == msg.sender) {
                     inTurn = true;
                     minival = nextMinival;
@@ -338,7 +345,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             revert WrongTurn();
         }
 
-        uint256 lookBackUntil = height - LOOK_BACK_LENGTH - 1;
+        uint256 lookBackUntil = height <= LOOK_BACK_LENGTH ? 0 : height - LOOK_BACK_LENGTH - 1;
         for (uint256 i = height - 1; i > lookBackUntil; --i) {
             Validation storage prevValidation = validations[i];
             if (prevValidation.state == ValidationState.Validated) {
@@ -346,6 +353,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             }
             if (prevValidation.state == ValidationState.Pending) {
                 prevValidation.state = ValidationState.Skipped;
+                // Can't slash before last mini validator set update
+                if (i < lastSetUpdateHeight) {
+                    continue;
+                }
                 // Calculate the intended mini validator for the skipped block
                 uint256 prevValidatorIndex = i % _activeMiniValidators.length;
                 address prevMinival = _activeMiniValidators[prevValidatorIndex];
@@ -772,6 +783,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
             _activeMiniValidators.push(operatorAddress);
         }
+
+        lastSetUpdateHeight = block.number;
 
         ISlashIndicator(SLASH_CONTRACT_ADDR).cleanMiniValidator();
         emit ActiveMiniValidatorsUpdated();
@@ -1279,23 +1292,14 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     function getSkippedValidations(uint256 from, uint256 to) external view returns (uint256[] memory) {
         uint256 skippedValidations = 0;
         for (uint256 i = from; i < to; i++) {
-            Validation memory validation = validations[i];
-            if (validation.state == ValidationState.Skipped || (
-                    validation.state == ValidationState.Pending &&
-                    validation.timestamp < lastValidationHeight
-                    )
-                ) {
+            if (isValidationSkipped(i)) {
                 skippedValidations++;
             }
         }
         uint256[] memory skippedBlocks = new uint256[](skippedValidations);
+        skippedValidations = 0;
         for (uint256 i = from; i < to; i++) {
-            Validation memory validation = validations[i];
-            if (validation.state == ValidationState.Skipped || (
-                    validation.state == ValidationState.Pending &&
-                    validation.timestamp < lastValidationHeight
-                    )
-            ) {
+            if (isValidationSkipped(i)) {
                 skippedBlocks[skippedValidations++] = i;
             }
         }
@@ -1303,6 +1307,12 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     /*----------------- internal functions -----------------*/
+    function isValidationSkipped(uint256 blockHeight) internal view returns (bool) {
+        uint256 graceBlock = lastValidationHeight > VALIDATION_GRACE_BLOCKS ? lastValidationHeight - VALIDATION_GRACE_BLOCKS : 0;
+        ValidationState state = validations[blockHeight].state;
+        return state == ValidationState.Skipped || (state == ValidationState.Pending && blockHeight < graceBlock);
+    }
+
     function _checkMoniker(
         string memory moniker
     ) internal pure returns (bool) {
