@@ -360,8 +360,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
                 // Calculate the intended mini validator for the skipped block
                 uint256 prevValidatorIndex = i % _activeMiniValidators.length;
                 address prevMinival = _activeMiniValidators[prevValidatorIndex];
-                // Do not slash yourself
-                if (prevMinival == minival.operatorAddress) {
+                // Do not slash yourself or for first 250 blocks
+                if (prevMinival == minival.operatorAddress || i < 250) {
                     continue;
                 }
                 try ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(prevMinival) {
@@ -817,6 +817,21 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     /**
+     * @notice Return the current mini validator set
+     * @return two arrays of operator and consensus addresses in the current mini validator set
+     */
+    function getCurrentMiniValidatorSet() external view returns (address[] memory, address[] memory) {
+        uint256 _length = _activeMiniValidators.length;
+        address[] memory consensusAddrs = new address[](_length);
+        address[] memory operatorAddrs = new address[](_length);
+        for (uint256 i; i < _length; ++i) {
+            operatorAddrs[i] = _activeMiniValidators[i];
+            consensusAddrs[i] = _miniValidators[operatorAddrs[i]].consensusAddress;
+        }
+        return (consensusAddrs, operatorAddrs);
+    }
+
+    /**
      * @notice Return the vote address and consensus address of mini validators
      */
     function getActiveMiniValidators() external view returns (address[] memory, bytes[] memory) {
@@ -824,7 +839,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         uint256 _numOfMiniValidators = _activeMiniValidators.length > 0 ? _activeMiniValidators.length : INIT_NUM_OF_ACTIVE_MINI_VALIDATORS;
 
         (address[] memory miniValidators, bytes[] memory voteAddrs) = getLivingMiniValidators();
-        // bytes[] memory voteAddrs = getVoteAddresses(validators);
         if (miniValidators.length <= _numOfMiniValidators) {
             return (miniValidators, voteAddrs);
         }
@@ -861,6 +875,19 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             miningVoteAddrs[i] = voteAddrs[i];
         }
         return (miningValidators, miningVoteAddrs);
+    }
+
+    /**
+     * @notice Return whether the mini validator is a working validator (is active and not jailed) by operator address
+     * Will return false if the mini validator is not in `activeMiniValidators`
+     */
+    function isCurrentMiniValidator(address operatorAddress) external view returns (bool) {
+        for (uint256 i; i < _activeMiniValidators.length; ++i) {
+            if (_activeMiniValidators[i] == operatorAddress) {
+                return !_miniValidators[operatorAddress].jailed;
+            }
+        }
+        return false;
     }
 
     /**
@@ -911,18 +938,17 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      * @dev Downtime slash. Only the `SlashIndicator` contract can call this function.
      */
     function downtimeSlash(
-        address consensusAddress
+        address miniValidator
     ) external onlySlash {
-        address operatorAddress = consensusToOperator[consensusAddress];
-        if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
-        MiniValidator storage valInfo = _miniValidators[operatorAddress];
+        if (!_miniValidatorSet.contains(miniValidator)) revert MiniValidatorNotExisted(); // should never happen
+        MiniValidator storage valInfo = _miniValidators[miniValidator];
 
         // slashing is disabled
         // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(downtimeSlashAmount);
         uint256 jailUntil = block.timestamp + downtimeJailTime;
         _jailMiniValidator(valInfo, jailUntil);
 
-        emit MiniValidatorSlashed(operatorAddress, jailUntil, 0, SlashType.DownTime);
+        emit MiniValidatorSlashed(miniValidator, jailUntil, 0, SlashType.DownTime);
 
         // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
@@ -931,19 +957,15 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      * @dev Misdemeanor slash. Only the `SlashIndicator` contract can call this function.
      */
     function misdemeanor(address miniValidator) external onlySlash {
-        address operatorAddress = consensusToOperator[miniValidator];
-        if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
-        MiniValidator storage valInfo = _miniValidators[operatorAddress];
-        if (valInfo.consensusAddress != miniValidator) {
-            return;
-        }
+        if (!_miniValidatorSet.contains(miniValidator)) revert MiniValidatorNotExisted(); // should never happen
+        MiniValidator storage valInfo = _miniValidators[miniValidator];
 
         // slash
         uint256 jailUntil = block.timestamp + misdemeanorJailTime;
         // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(misdemeanorSlashAmount);
         _jailMiniValidator(valInfo, jailUntil);
 
-        emit MiniValidatorSlashed(operatorAddress, jailUntil, 0, SlashType.Misdemeanor);
+        emit MiniValidatorSlashed(miniValidator, jailUntil, 0, SlashType.Misdemeanor);
 
         // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
@@ -956,22 +978,18 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     function _felony(address miniValidator) internal {
-        address operatorAddress = consensusToOperator[miniValidator];
-        if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted(); // should never happen
-        MiniValidator storage valInfo = _miniValidators[operatorAddress];
-        if (valInfo.consensusAddress != miniValidator) {
-            return;
-        }
+        if (!_miniValidatorSet.contains(miniValidator)) revert MiniValidatorNotExisted(); // should never happen
+        MiniValidator storage valInfo = _miniValidators[miniValidator];
 
         // slash
-        (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(operatorAddress, SlashType.Felony);
+        (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(miniValidator, SlashType.Felony);
         if (!canSlash) revert AlreadySlashed();
         // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(felonySlashAmount);
         _jailMiniValidator(valInfo, jailUntil);
 
-        emit MiniValidatorSlashed(operatorAddress, jailUntil, 0, SlashType.Felony);
+        emit MiniValidatorSlashed(miniValidator, jailUntil, 0, SlashType.Felony);
 
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
+        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, miniValidator);
     }
 
     /**

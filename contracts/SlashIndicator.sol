@@ -373,10 +373,10 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
     /**
      * @dev Slash the mini validator who should have signed the block
      *
-     * @param miniValidator The mini validator who should have signed the block
+     * @param miniValidator The mini validator operator address, who should have signed the block
      */
     function slashMiniValidator(address miniValidator) external onlyInit onlyMiniValidatorsContract() {
-        if (!IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).isCurrentValidator(miniValidator)) {
+        if (!IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).isCurrentMiniValidator(miniValidator)) {
             return;
         }
         Indicator memory indicator = miniValidatorIndicators[miniValidator];
@@ -391,9 +391,9 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         if (indicator.count % felonyThreshold == 0) {
             indicator.count = 0;
             IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).felony(miniValidator);
-            _downtimeSlashMini(miniValidator, indicator.count, false);
         } else if (indicator.count % misdemeanorThreshold == 0) {
-            IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).misdemeanor(miniValidator);
+            _downtimeSlashMini(miniValidator, indicator.count, false);
+            // IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).misdemeanor(miniValidator);
         }
         miniValidatorIndicators[miniValidator] = indicator;
         emit miniValidatorSlashed(miniValidator);
