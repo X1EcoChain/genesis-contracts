@@ -1,0 +1,94 @@
+[Eth]
+NetworkId = 716
+SyncMode = "full"
+PruneAncientData = false
+TriesVerifyMode = "local"
+
+[Eth.Miner]
+DelayLeftOver = 50000000
+GasFloor = 0
+GasPrice = 1000000000
+Recommit = 3000000000
+VoteEnable = true
+MaxWaitProposalInSecs = 30
+DisableVoteAttestation = false
+
+[Eth.Miner.Mev]
+Enabled = true
+GreedyMergeTx = true
+BuilderFeeCeil = ""
+Builders = []
+ValidatorCommission = 100
+NoInterruptLeftOver = 400000000
+MaxBidsPerBuilder = 3
+
+[Eth.TxPool]
+Locals = []
+NoLocals = true
+Rejournal = 3600000000000
+PriceLimit = 1000000000
+
+[Eth.BlobPool]
+Datadir = "blobpool"
+Datacap = 2684354560
+PriceBump = 100
+
+[Node]
+IPCPath = "geth.ipc"
+HTTPHost = "127.0.0.1"
+HTTPPort = 8545
+HTTPVirtualHosts = ["localhost"]
+HTTPModules = ["net", "web3", "eth"]
+AuthAddr = "localhost"
+AuthPort = 8551
+AuthVirtualHosts = ["localhost"]
+WSHost = ""
+WSPort = 8546
+WSModules = ["net", "web3", "eth"]
+GraphQLVirtualHosts = ["localhost"]
+
+[Node.P2P]
+MaxPeers = 50
+NoDiscovery = false
+DiscoveryV4 = true
+BootstrapNodes = []
+BootstrapNodesV5 = []
+StaticNodes = []
+VerifyNodes = []
+TrustedNodes = []
+ListenAddr = ":30303"
+DiscAddr = ""
+EnableMsgEvents = false
+PeerFilterPatterns = []
+
+[Node.HTTPTimeouts]
+ReadTimeout = 30000000000
+ReadHeaderTimeout = 30000000000
+WriteTimeout = 30000000000
+IdleTimeout = 120000000000
+
+[Metrics]
+HTTP = "127.0.0.1"
+Port = 6060
+InfluxDBEndpoint = "http://localhost:8086"
+InfluxDBDatabase = "geth"
+InfluxDBUsername = "test"
+InfluxDBPassword = "test"
+InfluxDBTags = "host=localhost"
+InfluxDBToken = "test"
+InfluxDBBucket = "geth"
+InfluxDBOrganization = "geth"
+
+[FakeBeacon]
+Enable = false
+Addr = ""
+Port = 0
+
+[Node.LogConfig]
+FileRoot = ""
+FilePath = "bsc.log"
+MaxBytesSize = 10485760
+Level = "info"
+MaxBackups = 1000
+TimeFormat = "01-02|15:04:05.000"
+RotateHours = 4
