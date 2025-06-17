@@ -163,10 +163,12 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         (ValidatorSetPackage memory validatorSetPkg, bool valid) =
             decodeValidatorSet(INIT_VALIDATORSET_BYTES);
         require(valid, "failed to parse init validatorSet");
+        ValidatorExtra memory validatorExtra;
         for (uint256 i; i < validatorSetPkg.validatorSet.length; ++i) {
             currentValidatorSet.push(validatorSetPkg.validatorSet[i]);
             currentValidatorSetMap[validatorSetPkg.validatorSet[i].consensusAddress] = i + 1;
             validatorWhitelist[validatorSetPkg.validatorSet[i].consensusAddress] = true;
+            validatorExtraSet.push(validatorExtra);
         }
         alreadyInit = true;
     }
@@ -206,12 +208,14 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         uint64[] memory _votingPowers,
         bytes[] memory _voteAddrs
     ) public onlyCoinbase onlyZeroGasPrice {
+        require(_consensusAddrs.length > 0, "empty validator set");
         uint256 _length = 0;
         for (uint256 i = 0; i < _consensusAddrs.length; ++i) {
             if (validatorWhitelist[_consensusAddrs[i]]) {
                 _length++;
             }
         }
+        require(_length > 0, "no whitelisted validators found");
 
         Validator[] memory _validatorSet = new Validator[](_length);
         bytes[] memory _tmpVoteAddrs = new bytes[](_length);

@@ -110,6 +110,7 @@ contract Deployer is Test {
         vm.etch(OWNER_ADDR, deployedCode);
 
         bscValidatorSet.init();
+        slashIndicator.init();
 
         relayer = payable(0xb005741528b86F5952469d80A8614591E3c5B632); // whitelabel relayer on mainnet
         vm.label(relayer, "relayer");
@@ -183,5 +184,8 @@ contract Deployer is Test {
             votingPowers[i] = votingPower;
             voteAddrs[i] = voteAddress;
         }
+
+        vm.prank(owner.owner());
+        bscValidatorSet.addToValidatorWhitelist(consensusAddrs);
     }
 }
