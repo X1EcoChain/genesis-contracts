@@ -169,6 +169,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
             currentValidatorSetMap[validatorSetPkg.validatorSet[i].consensusAddress] = i + 1;
             validatorWhitelist[validatorSetPkg.validatorSet[i].consensusAddress] = true;
             validatorExtraSet.push(validatorExtra);
+            validatorExtraSet[i].voteAddress=validatorSetPkg.voteAddrs[i];
         }
         alreadyInit = true;
     }

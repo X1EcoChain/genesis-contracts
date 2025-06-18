@@ -198,19 +198,6 @@ def generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch):
     replace_parameter(contract, "bytes public constant INIT_VALIDATORSET_BYTES", f"hex\"{init_validator_set_bytes}\"")
     replace_parameter(contract, "uint256 public constant EPOCH", f"{epoch}")
 
-    if network == "dev":
-        insert(
-            contract, r"for \(uint256 i; i < validatorSetPkg\.validatorSet\.length; \+\+i\)",
-            "\t\tValidatorExtra memory validatorExtra;"
-        )
-        insert(
-            contract, r"currentValidatorSet\.push\(validatorSetPkg.validatorSet\[i\]\);",
-            "\t\t\tvalidatorExtraSet.push(validatorExtra);"
-        )
-        insert(
-            contract, r"currentValidatorSet\.push\(validatorSetPkg.validatorSet\[i\]\);",
-            "\t\t\tvalidatorExtraSet[i].voteAddress=validatorSetPkg.voteAddrs[i];"
-        )
 
 
 def generate_gov_hub():
