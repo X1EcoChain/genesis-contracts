@@ -81,6 +81,13 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     uint256 public turnLength; // Consecutive number of blocks a validator receives priority for block production
     uint256 public systemRewardAntiMEVRatio;
 
+    // Initial number of backup validators
+    uint256 public constant INIT_NUM_OF_BACKUP_VALIDATORS = 10;
+    // Number of backup validators to add on the emnergency block
+    uint256 public numOfBackupValidators;
+    // Last emergency block height
+    uint256 public lastEmergencyBlockHeight;
+
     struct Validator {
         address consensusAddress;
         address payable feeAddress;
@@ -199,6 +206,40 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
             }
             validatorWhitelist[_consensusAddrs[i]] = false;
         }
+    }
+
+    /**
+     * @dev Update validator set in the emergency block
+     */
+    function emergencyUpdateValidatorSet(
+        address[] memory _consensusAddrs,
+        uint64[] memory _votingPowers,
+        bytes[] memory _voteAddrs
+    ) public onlyCoinbase onlyZeroGasPrice {
+        require(_consensusAddrs.length <= numOfBackupValidators, "array length exceeds numOfBackupValidators");
+        require(_consensusAddrs.length > 0, "empty validator set");
+        require(block.number > lastEmergencyBlockHeight, "emergency update validator set can only be called once per block");
+
+        for (uint256 i; i < _consensusAddrs.length; ++i) {
+            currentValidatorSetMap[_consensusAddrs[i]] = i + 1;
+            currentValidatorSet[i] = Validator({
+                consensusAddress: _consensusAddrs[i],
+                feeAddress: payable(address(0)),
+                BBCFeeAddress: address(0),
+                votingPower: _votingPowers[i],
+                jailed: false,
+                incoming: 0
+            });
+            validatorExtraSet[i].voteAddress = _voteAddrs[i];
+            validatorExtraSet[i].isMaintaining = false;
+            validatorExtraSet[i].enterMaintenanceHeight = 0;
+        }
+
+        // update vote addr full set
+        setPreviousVoteAddrFullSet();
+        setCurrentVoteAddrFullSet();
+
+        lastEmergencyBlockHeight = block.number;
     }
 
     /**
@@ -562,6 +603,18 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         }
     }
 
+    /**
+     * @notice Return the number of backup validators
+     *
+     * @return numOfBackupValidators the number of backup validators
+     */
+    function getNumOfBackupValidators() external view returns (uint256) {
+        if (numOfBackupValidators == 0) {
+            return INIT_NUM_OF_BACKUP_VALIDATORS;
+        }
+        return numOfBackupValidators;
+    }
+
     /*----------------- For slash -----------------*/
     function misdemeanor(address validator) external override onlySlash initValidatorExtraSet {
         uint256 validatorIndex = _misdemeanor(validator);
@@ -724,6 +777,11 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
                 "the turnLength should be in [3,9] or equal to 1"
             );
             turnLength = newTurnLength;
+        } else if (Memory.compareStrings(key, "numOfBackupValidators")) {
+            require(value.length == 32, "length of numOfBackupValidators mismatch");
+            uint256 newNumOfBackupValidators = BytesToTypes.bytesToUint256(32, value);
+            require(newNumOfBackupValidators > 0, "the numOfBackupValidators must be greater than 0");
+            numOfBackupValidators = newNumOfBackupValidators;
         } else {
             require(false, "unknown param");
         }

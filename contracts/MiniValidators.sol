@@ -1324,6 +1324,35 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         return skippedBlocks;
     }
 
+    /**
+     * @notice Get the backup validators generated from the active mini validators
+     *
+     * @return consensusAddrs the consensus addresses of the backup validators
+     * @return voteAddrs the vote addresses of the backup validators
+     */
+    function getBackupValidatorsList() external view returns (address[] memory consensusAddrs, bytes[] memory voteAddrs) {
+        // Fetch the number of backup validators from BSCValidatorSet contract
+        uint256 numOfBackupValidators = IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).getNumOfBackupValidators();
+        // Form the backup validators list from the last committed validations
+        consensusAddrs = new address[](numOfBackupValidators);
+        voteAddrs = new bytes[](numOfBackupValidators);
+        uint256 j = 0;
+        for (uint256 i = lastValidationHeight; i > 0; i--) {
+            MiniValidator memory valInfo = _miniValidators[validations[i].miniValidator];
+            // skip the mini validator if validation was skipped or if he is jailed
+            if (isValidationSkipped(i) || valInfo.jailed) {
+                continue;
+            }
+            // skip the mini validator if his vote address iz zero
+            if (valInfo.voteAddress.length == 0) {
+                continue;
+            }
+            consensusAddrs[j] = valInfo.consensusAddress;
+            voteAddrs[j] = valInfo.voteAddress;
+            j++;
+        }
+    }
+
     /*----------------- internal functions -----------------*/
     function isValidationSkipped(uint256 blockHeight) internal view returns (bool) {
         uint256 graceBlock = lastValidationHeight > VALIDATION_GRACE_BLOCKS ? lastValidationHeight - VALIDATION_GRACE_BLOCKS : 0;
