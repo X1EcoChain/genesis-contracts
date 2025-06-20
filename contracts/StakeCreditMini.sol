@@ -8,6 +8,7 @@ import "@openzeppelin/contracts-upgradeable/utils/structs/DoubleEndedQueueUpgrad
 
 import "./SystemV2.sol";
 import "./interface/0.8.x/IStakeHub.sol";
+import "./interface/0.8.x/IMiniValidators.sol";
 
 contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC20Upgradeable {
     using CountersUpgradeable for CountersUpgradeable.Counter;
@@ -117,7 +118,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
         // add to the queue
         bnbAmount = _burnAndSync(delegator, shares);
-        uint256 unlockTime = block.timestamp + IStakeHub(STAKE_HUB_ADDR).unbondPeriod();
+        uint256 unlockTime = block.timestamp + IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).unbondPeriod();
         UnbondRequest memory request = UnbondRequest({ shares: shares, bnbAmount: bnbAmount, unlockTime: unlockTime });
         bytes32 hash = keccak256(abi.encodePacked(delegator, _useSequence(delegator)));
         // the hash should not exist in the queue
@@ -139,7 +140,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
         bnbAmount = _burnAndSync(delegator, shares);
 
-        (bool success,) = STAKE_HUB_ADDR.call{ value: bnbAmount }("");
+        (bool success,) = MINI_VALIDATOR_CONTRACT_ADDR.call{ value: bnbAmount }("");
         if (!success) revert TransferFailed();
     }
 
@@ -172,7 +173,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         }
         if (_totalBnbAmount == 0) revert NoClaimableUnbondRequest();
 
-        uint256 _gasLimit = IStakeHub(STAKE_HUB_ADDR).transferGasLimit();
+        uint256 _gasLimit = IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).transferGasLimit();
         (bool success,) = delegator.call{ gas: _gasLimit, value: _totalBnbAmount }("");
         if (!success) revert TransferFailed();
 
@@ -180,7 +181,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
     }
 
     /**
-     * @dev Distribute the reward to the validator and all delegators. Only the `StakeHub` contract can call this function.
+     * @dev Distribute the reward to the validator and all delegators. Only the `MiniValidators` contract can call this function.
      * @param commissionRate the commission rate of the validator
      */
     function distributeReward(
@@ -202,7 +203,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
     }
 
     /**
-     * @dev Slash the validator. Only the `StakeHub` contract can call this function.
+     * @dev Slash the validator. Only the `MiniValidators` contract can call this function.
      * @param slashBnbAmount the amount of BNB to be slashed
      * @return realSlashBnbAmount the real amount of BNB slashed
      */
@@ -324,12 +325,12 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         uint256 initAmount
     ) internal onlyInitializing {
         // check before mint
-        uint256 toLock = IStakeHub(STAKE_HUB_ADDR).LOCK_AMOUNT();
+        uint256 toLock = IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).LOCK_AMOUNT();
         if (initAmount <= toLock || validator == address(0) || totalSupply() != 0) revert WrongInitContext();
 
         // mint initial tokens to the validator and lock some of them
         // shares is equal to the amount of BNB staked
-        address deadAddress = IStakeHub(STAKE_HUB_ADDR).DEAD_ADDRESS();
+        address deadAddress = IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).DEAD_ADDRESS();
         _mint(deadAddress, toLock);
         uint256 initShares = initAmount - toLock;
         _mint(validator, initShares);

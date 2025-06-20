@@ -846,7 +846,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         if ((miniValidators.length - _numOfMiniValidators) < _maxNumOfActiveMiniValidators) {
             _maxNumOfActiveMiniValidators = miniValidators.length - _numOfMiniValidators;
         }
-        uint256 epochDuration = IBSCValidatorSet(MINI_VALIDATOR_CONTRACT_ADDR).EPOCH();
+        uint256 epochDuration = IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).EPOCH();
         if (_maxNumOfActiveMiniValidators > 0) {
             uint256 epochNumber = block.number / epochDuration;
             Utils.shuffle(

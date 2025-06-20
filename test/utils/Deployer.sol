@@ -104,7 +104,7 @@ contract Deployer is Test {
         vm.etch(TIMELOCK_ADDR, deployedCode);
         deployedCode = vm.getDeployedCode("MiniValidators.sol:MiniValidators");
         vm.etch(MINI_VALIDATORS_ADDR, deployedCode);
-        deployedCode = vm.getDeployedCode("StakeCredit.sol:StakeCredit");
+        deployedCode = vm.getDeployedCode("StakeCreditMini.sol:StakeCreditMini");
         vm.etch(STAKE_CREDIT_MINI_ADDR, deployedCode);
         deployedCode = vm.getDeployedCode("Owner.sol:Owner");
         vm.etch(OWNER_ADDR, deployedCode);
@@ -187,5 +187,51 @@ contract Deployer is Test {
 
         vm.prank(owner.owner());
         bscValidatorSet.addToValidatorWhitelist(consensusAddrs);
+    }
+
+    function _createMiniValidator(uint256 delegation)
+        internal
+        returns (address operatorAddress, address consensusAddress, address credit)
+    {
+        uint256 toLock = miniValidators.LOCK_AMOUNT();
+
+        operatorAddress = _getNextUserAddress();
+        MiniValidators.Commission memory commission = MiniValidators.Commission({ rate: 10, maxRate: 100, maxChangeRate: 5 });
+        MiniValidators.Description memory description = MiniValidators.Description({
+            moniker: string.concat("MT", vm.toString(uint24(uint160(operatorAddress)))),
+            identity: vm.toString(operatorAddress),
+            website: vm.toString(operatorAddress),
+            details: vm.toString(operatorAddress)
+        });
+        consensusAddress = address(uint160(uint256(keccak256(abi.encodePacked(operatorAddress)))));
+
+        vm.prank(operatorAddress);
+        miniValidators.createMiniValidator{ value: delegation + toLock }(
+            consensusAddress, commission, description
+        );
+
+        credit = miniValidators.getMiniValidatorCreditContract(operatorAddress);
+
+        console.log("operatorAddress", operatorAddress);
+    }
+
+    function _batchCreateMiniValidators(uint256 number)
+        internal
+        returns (address[] memory operatorAddrs, address[] memory consensusAddrs, address[] memory credits)
+    {
+        operatorAddrs = new address[](number);
+        consensusAddrs = new address[](number);
+
+        address operatorAddress;
+        address consensusAddress;
+        for (uint256 i; i < number; ++i) {
+            (operatorAddress, consensusAddress,) = _createMiniValidator(2000 ether);
+
+            operatorAddrs[i] = operatorAddress;
+            consensusAddrs[i] = consensusAddress;
+        }
+
+        vm.prank(owner.owner());
+        miniValidators.addToMiniValidatorWhitelist(consensusAddrs);
     }
 }
