@@ -87,6 +87,9 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     uint256 public numOfBackupValidators;
     // Last emergency block height
     uint256 public lastEmergencyBlockHeight;
+    // Last emergency block backup validator set
+    Validator[] public backupValidatorsList;
+    bytes[] public backupVoteAddrsList;
 
     struct Validator {
         address consensusAddress;
@@ -178,6 +181,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
             validatorExtraSet.push(validatorExtra);
             validatorExtraSet[i].voteAddress=validatorSetPkg.voteAddrs[i];
         }
+        numOfBackupValidators = INIT_NUM_OF_BACKUP_VALIDATORS;
         alreadyInit = true;
     }
 
@@ -216,13 +220,21 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         uint64[] memory _votingPowers,
         bytes[] memory _voteAddrs
     ) public onlyCoinbase onlyZeroGasPrice {
-        require(_consensusAddrs.length <= numOfBackupValidators, "array length exceeds numOfBackupValidators");
+        require(_consensusAddrs.length <= getNumOfBackupValidators(), "array length exceeds numOfBackupValidators");
         require(_consensusAddrs.length > 0, "empty validator set");
         require(block.number > lastEmergencyBlockHeight, "emergency update validator set can only be called once per block");
 
-        for (uint256 i; i < _consensusAddrs.length; ++i) {
-            currentValidatorSetMap[_consensusAddrs[i]] = i + 1;
-            currentValidatorSet[i] = Validator({
+        // clear last emergency data just in case
+        delete backupValidatorsList;
+        delete backupVoteAddrsList;
+
+        uint256 k = currentValidatorSet.length;
+        for (uint256 i = 0; i < _consensusAddrs.length; ++i) {
+            if (currentValidatorSetMap[_consensusAddrs[i]] > 0) {
+                continue;
+            }
+
+            Validator memory validator = Validator({
                 consensusAddress: _consensusAddrs[i],
                 feeAddress: payable(address(0)),
                 BBCFeeAddress: address(0),
@@ -230,9 +242,18 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
                 jailed: false,
                 incoming: 0
             });
-            validatorExtraSet[i].voteAddress = _voteAddrs[i];
-            validatorExtraSet[i].isMaintaining = false;
-            validatorExtraSet[i].enterMaintenanceHeight = 0;
+
+            currentValidatorSetMap[_consensusAddrs[i]] = k + 1;
+            currentValidatorSet.push(validator);
+            ValidatorExtra storage validatorExtra = validatorExtraSet.push();
+            validatorExtra.voteAddress = _voteAddrs[i];
+            validatorExtra.isMaintaining = false;
+            validatorExtra.enterMaintenanceHeight = 0;
+
+            backupValidatorsList.push(validator);
+            backupVoteAddrsList.push(_voteAddrs[i]);
+
+            k++;
         }
 
         // update vote addr full set
@@ -240,6 +261,59 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
         setCurrentVoteAddrFullSet();
 
         lastEmergencyBlockHeight = block.number;
+    }
+
+    /**
+     * @dev Resubmit saved backup validators to the current validator set
+     */
+    function resubmitBackupValidators() public onlyCoinbase onlyZeroGasPrice {
+        require(backupValidatorsList.length > 0, "no backup validators to resubmit");
+        require(block.number > lastEmergencyBlockHeight, "resubmit backup validators can only be called once per block");
+        // resubmit the backup validators
+        uint256 k = currentValidatorSet.length;
+        for (uint256 i = 0; i < backupValidatorsList.length; ++i) {
+            // skip if already in the list
+            if (currentValidatorSetMap[backupValidatorsList[i].consensusAddress] > 0) {
+                continue;
+            }
+            // writer the current validator set
+            currentValidatorSet.push(backupValidatorsList[i]);
+            currentValidatorSetMap[backupValidatorsList[i].consensusAddress] = k + 1;
+            // write the validator extra
+            ValidatorExtra storage validatorExtra = validatorExtraSet.push();
+            validatorExtra.voteAddress = backupVoteAddrsList[i];
+            validatorExtra.isMaintaining = false;
+            validatorExtra.enterMaintenanceHeight = 0;
+
+            k++;
+        }
+
+        // update vote addr full set
+        setPreviousVoteAddrFullSet();
+        setCurrentVoteAddrFullSet();
+    }
+
+    function getCurrentAndBackupValidators() public view returns (address[] memory, address[] memory) {
+        address[] memory currentConsensusAddrs = new address[](currentValidatorSet.length);
+        for (uint256 i = 0; i < currentValidatorSet.length; ++i) {
+            currentConsensusAddrs[i] = currentValidatorSet[i].consensusAddress;
+        }
+        address[] memory backupConsensusAddrs = new address[](backupValidatorsList.length);
+        for (uint256 i = 0; i < backupValidatorsList.length; ++i) {
+            backupConsensusAddrs[i] = backupValidatorsList[i].consensusAddress;
+        }
+        return (currentConsensusAddrs, backupConsensusAddrs);
+    }
+
+    /**
+     * @dev Clear emergency mode backup validators list
+     */
+    function clearEmergencyModeData() public onlyCoinbase onlyZeroGasPrice {
+        require(block.number > lastEmergencyBlockHeight, "emergency mode can only be ended once per block");
+        require(backupValidatorsList.length > 0, "emergency mode can only be ended after emergency update validator set");
+        // clean the emergency backup validator lists
+        delete backupValidatorsList;
+        delete backupVoteAddrsList;
     }
 
     /**
@@ -608,7 +682,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
      *
      * @return numOfBackupValidators the number of backup validators
      */
-    function getNumOfBackupValidators() external view returns (uint256) {
+    function getNumOfBackupValidators() public view returns (uint256) {
         if (numOfBackupValidators == 0) {
             return INIT_NUM_OF_BACKUP_VALIDATORS;
         }

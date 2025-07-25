@@ -1337,16 +1337,16 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         consensusAddrs = new address[](numOfBackupValidators);
         voteAddrs = new bytes[](numOfBackupValidators);
         uint256 j = 0;
-        for (uint256 i = lastValidationHeight; i > 0; i--) {
+        for (uint256 i = lastValidationHeight; i > 0 && j < numOfBackupValidators; i--) {
             MiniValidator memory valInfo = _miniValidators[validations[i].miniValidator];
             // skip the mini validator if validation was skipped or if he is jailed
             if (isValidationSkipped(i) || valInfo.jailed) {
                 continue;
             }
             // skip the mini validator if his vote address iz zero
-            if (valInfo.voteAddress.length == 0) {
-                continue;
-            }
+            // if (valInfo.voteAddress.length == 0) {
+            //     continue;
+            // }
             consensusAddrs[j] = valInfo.consensusAddress;
             voteAddrs[j] = valInfo.voteAddress;
             j++;
