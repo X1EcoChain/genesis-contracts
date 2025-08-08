@@ -681,7 +681,7 @@
   },
   {
     "type": "function",
-    "name": "getValidatorTotalPooledBNBRecord",
+    "name": "getValidatorTotalPooledX1Record",
     "inputs": [
       {
         "name": "operatorAddress",
@@ -849,7 +849,7 @@
   },
   {
     "type": "function",
-    "name": "minDelegationBNBChange",
+    "name": "minDelegationX1Change",
     "inputs": [],
     "outputs": [
       {
@@ -862,7 +862,7 @@
   },
   {
     "type": "function",
-    "name": "minSelfDelegationBNB",
+    "name": "minSelfDelegationX1",
     "inputs": [],
     "outputs": [
       {
@@ -1153,7 +1153,7 @@
         "internalType": "address"
       },
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1222,7 +1222,7 @@
         "internalType": "uint256"
       },
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1273,7 +1273,7 @@
         "internalType": "address"
       },
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1310,7 +1310,7 @@
         "internalType": "uint256"
       },
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1397,7 +1397,7 @@
         "internalType": "uint256"
       },
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1504,7 +1504,7 @@
         "internalType": "uint256"
       },
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1765,6 +1765,11 @@
   {
     "type": "error",
     "name": "OnlyCoinbase",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "OnlyOwner",
     "inputs": []
   },
   {

@@ -14,7 +14,7 @@ import "./extension/Protectable.sol";
 import "./lib/0.8.x/Utils.sol";
 import "./interface/0.8.x/IGovToken.sol";
 
-contract BSCGovernor is
+contract Governor is
     SystemV2,
     Initializable,
     Protectable,
@@ -37,11 +37,11 @@ contract BSCGovernor is
     uint256 private constant BLOCK_INTERVAL = 3 seconds;
     uint256 private constant INIT_VOTING_DELAY = 0 hours / BLOCK_INTERVAL;
     uint256 private constant INIT_VOTING_PERIOD = 7 days / BLOCK_INTERVAL;
-    uint256 private constant INIT_PROPOSAL_THRESHOLD = 200 ether; //  = 200 BNB
+    uint256 private constant INIT_PROPOSAL_THRESHOLD = 200 ether; //  = 200 X1
     uint256 private constant INIT_QUORUM_NUMERATOR = 10; // for >= 10%
 
-    // starting propose requires totalSupply of GovBNB >= 10000000 * 1e18
-    uint256 private constant PROPOSE_START_GOVBNB_SUPPLY_THRESHOLD = 10_000_000 ether;
+    // starting propose requires totalSupply of GovX1 >= 10000000 * 1e18
+    uint256 private constant PROPOSE_START_GOVX1_SUPPLY_THRESHOLD = 10_000_000 ether;
     // ensures there is a minimum voting period (1 days) after quorum is reached
     uint64 private constant INIT_MIN_PERIOD_AFTER_QUORUM = uint64(1 days / BLOCK_INTERVAL);
 
@@ -64,7 +64,7 @@ contract BSCGovernor is
 
     /*----------------- init -----------------*/
     function initialize() external initializer onlyCoinbase onlyZeroGasPrice {
-        __Governor_init("BSCGovernor");
+        __Governor_init("Governor");
         __GovernorSettings_init(INIT_VOTING_DELAY, INIT_VOTING_PERIOD, INIT_PROPOSAL_THRESHOLD);
         __GovernorCompatibilityBravo_init();
         __GovernorVotes_init(IVotesUpgradeable(GOV_TOKEN_ADDR));
@@ -72,7 +72,7 @@ contract BSCGovernor is
         __GovernorVotesQuorumFraction_init(INIT_QUORUM_NUMERATOR);
         __GovernorPreventLateQuorum_init(INIT_MIN_PERIOD_AFTER_QUORUM);
 
-        // BSCGovernor => Timelock => GovHub => system contracts
+        // Governor => Timelock => GovHub => system contracts
         whitelistTargets[GOV_HUB_ADDR] = true;
 
         // Different address will be set depending on the environment
@@ -271,7 +271,7 @@ contract BSCGovernor is
     /*----------------- internal functions -----------------*/
     function _checkAndStartPropose() internal {
         if (!proposeStarted) {
-            if (IGovToken(GOV_TOKEN_ADDR).totalSupply() < PROPOSE_START_GOVBNB_SUPPLY_THRESHOLD) {
+            if (IGovToken(GOV_TOKEN_ADDR).totalSupply() < PROPOSE_START_GOVX1_SUPPLY_THRESHOLD) {
                 revert TotalSupplyNotEnough();
             }
             proposeStarted = true;

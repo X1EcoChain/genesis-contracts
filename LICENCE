@@ -1,4 +1,5 @@
-BSC Genesis Contracts
+X1Eco Genesis Contracts
+Based on BSC Genesis Contracts
 License: Apache2.0
 
                                  Apache License
@@ -190,6 +191,7 @@ License: Apache2.0
       identification within third-party archives.
 
    Copyright 2020 All BNB Chain Developers
+   Copyright 2025 X1Eco Developers
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.

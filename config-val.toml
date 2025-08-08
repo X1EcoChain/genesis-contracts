@@ -87,7 +87,7 @@ Port = 0
 
 [Node.LogConfig]
 FileRoot = ""
-FilePath = "bsc.log"
+FilePath = "node.log"
 MaxBytesSize = 10485760
 Level = "info"
 MaxBackups = 1000

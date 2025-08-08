@@ -40,21 +40,21 @@ contract OwnerTest is Deployer {
         address validator = _getNextUserAddress();
 
         // Default validator whitelist is empty
-        assertEq(bscValidatorSet.validatorWhitelist(validator), false);
-        assertEq(bscValidatorSet.numOfWhitelistedValidators(), 0);
+        assertEq(validatorSet.validatorWhitelist(validator), false);
+        assertEq(validatorSet.numOfWhitelistedValidators(), 0);
 
         address[] memory validators = new address[](1);
         validators[0] = validator;
 
         // Expect revert if not owner
         vm.expectRevert("the message sender must be owner");
-        bscValidatorSet.addToValidatorWhitelist(validators);
+        validatorSet.addToValidatorWhitelist(validators);
 
         // Add validator to whitelist
         vm.prank(owner);
-        bscValidatorSet.addToValidatorWhitelist(validators);
-        assertEq(bscValidatorSet.validatorWhitelist(validator), true);
-        assertEq(bscValidatorSet.numOfWhitelistedValidators(), 1);
+        validatorSet.addToValidatorWhitelist(validators);
+        assertEq(validatorSet.validatorWhitelist(validator), true);
+        assertEq(validatorSet.numOfWhitelistedValidators(), 1);
     }
 
     function testMiniValidatorWhitelist() public {

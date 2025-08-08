@@ -7,7 +7,7 @@ import "./lib/0.6.x/TypesToBytes.sol";
 import "./lib/0.6.x/BytesLib.sol";
 import "./lib/0.6.x/Memory.sol";
 import "./interface/0.6.x/ISlashIndicator.sol";
-import "./interface/0.6.x/IBSCValidatorSet.sol";
+import "./interface/0.6.x/IValidatorSet.sol";
 import "./interface/0.6.x/IParamSubscriber.sol";
 import "./interface/0.6.x/ISystemReward.sol";
 import "./interface/0.6.x/IStakeHub.sol";
@@ -31,12 +31,12 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
     mapping(address => Indicator) public miniValidatorIndicators;
     uint256 public previousHeightMini;
 
-    // The BSC validators assign proper values for `misdemeanorThreshold` and `felonyThreshold` through governance.
-    // The proper values depends on BSC network's tolerance for continuous missing blocks.
+    // The validators assign proper values for `misdemeanorThreshold` and `felonyThreshold` through governance.
+    // The proper values depends on network's tolerance for continuous missing blocks.
     uint256 public misdemeanorThreshold;
     uint256 public felonyThreshold;
 
-    // BEP-126 Fast Finality
+    // DEX-126 Fast Finality
     // @notice change name from `INIT_FINALITY_SLASH_REWARD_RATIO` to `INIT_FELONY_SLASH_REWARD_RATIO` after BC-fusion
     uint256 public constant INIT_FELONY_SLASH_REWARD_RATIO = 20;
 
@@ -105,7 +105,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
      * @param validator The validator who should have produced the current block
      */
     function slash(address validator) external onlyCoinbase onlyInit oncePerBlock onlyZeroGasPrice {
-        if (!IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).isCurrentValidator(validator)) {
+        if (!IValidatorSet(VALIDATOR_CONTRACT_ADDR).isCurrentValidator(validator)) {
             return;
         }
         Indicator memory indicator = indicators[validator];
@@ -119,10 +119,10 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         indicator.height = block.number;
         if (indicator.count % felonyThreshold == 0) {
             indicator.count = 0;
-            IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(validator);
+            IValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(validator);
             _downtimeSlash(validator, indicator.count, false);
         } else if (indicator.count % misdemeanorThreshold == 0) {
-            IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).misdemeanor(validator);
+            IValidatorSet(VALIDATOR_CONTRACT_ADDR).misdemeanor(validator);
         }
         indicators[validator] = indicator;
         emit validatorSlashed(validator);
@@ -258,7 +258,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
 
         // check voteAddr to protect validators from being slashed for old voteAddr
         require(
-            IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).isMonitoredForMaliciousVote(_evidence.voteAddr),
+            IValidatorSet(VALIDATOR_CONTRACT_ADDR).isMonitoredForMaliciousVote(_evidence.voteAddr),
             "voteAddr is not found"
         );
 
@@ -271,12 +271,12 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
 
         // reward sender and felony validator if validator found
         (address[] memory vals, bytes[] memory voteAddrs) =
-            IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).getLivingValidators();
+            IValidatorSet(VALIDATOR_CONTRACT_ADDR).getLivingValidators();
         for (uint256 i; i < voteAddrs.length; ++i) {
             if (BytesLib.equal(voteAddrs[i], _evidence.voteAddr)) {
                 uint256 amount = (address(SYSTEM_REWARD_ADDR).balance * felonySlashRewardRatio) / 100;
                 ISystemReward(SYSTEM_REWARD_ADDR).claimRewards(msg.sender, amount);
-                IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(vals[i]);
+                IValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(vals[i]);
                 break;
             }
         }
@@ -295,7 +295,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         require(header1.length != 0 && header2.length != 0, "empty header");
 
         bytes[] memory elements = new bytes[](3);
-        elements[0] = bscChainID.encodeUint();
+        elements[0] = x1ecoChainId.encodeUint();
         elements[1] = header1.encodeBytes();
         elements[2] = header2.encodeBytes();
 
@@ -318,7 +318,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
 
         // reward sender and felony validator
         IStakeHub(STAKE_HUB_ADDR).doubleSignSlash(signer);
-        IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(signer);
+        IValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(signer);
 
         uint256 amount = (address(SYSTEM_REWARD_ADDR).balance * felonySlashRewardRatio) / 100;
         ISystemReward(SYSTEM_REWARD_ADDR).claimRewards(msg.sender, amount);
@@ -507,7 +507,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         bytes[] memory elements = new bytes[](4);
         elements[0] = valAddr.encodeAddress();
         elements[1] = uint256(block.number).encodeUint();
-        elements[2] = uint256(bscChainID).encodeUint();
+        elements[2] = uint256(x1ecoChainId).encodeUint();
         elements[3] = uint256(block.timestamp).encodeUint();
         return elements.encodeList();
     }
@@ -516,7 +516,7 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
         bytes[] memory elements = new bytes[](4);
         elements[0] = voteAddr.encodeBytes();
         elements[1] = uint256(block.number).encodeUint();
-        elements[2] = uint256(bscChainID).encodeUint();
+        elements[2] = uint256(x1ecoChainId).encodeUint();
         elements[3] = uint256(block.timestamp).encodeUint();
         return elements.encodeList();
     }

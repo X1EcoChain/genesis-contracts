@@ -64,10 +64,10 @@ interface MiniValidators {
     event ActiveMiniValidatorsUpdated();
     event AgentChanged(address indexed operatorAddress, address indexed oldAgent, address indexed newAgent);
     event BlackListed(address indexed target);
-    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 bnbAmount);
+    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 x1Amount);
     event CommissionRateEdited(address indexed operatorAddress, uint64 newCommissionRate);
     event ConsensusAddressEdited(address indexed operatorAddress, address indexed newConsensusAddress);
-    event Delegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 bnbAmount);
+    event Delegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
     event DescriptionEdited(address indexed operatorAddress);
     event Initialized(uint8 version);
     event MiniValidatorCreated(
@@ -89,14 +89,14 @@ interface MiniValidators {
         address indexed delegator,
         uint256 oldShares,
         uint256 newShares,
-        uint256 bnbAmount
+        uint256 x1Amount
     );
     event Resumed();
     event RewardDistributeFailed(address indexed operatorAddress, bytes failReason);
     event RewardDistributed(address indexed operatorAddress, uint256 reward);
     event StakeCreditInitialized(address indexed operatorAddress, address indexed creditContract);
     event UnBlackListed(address indexed target);
-    event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 bnbAmount);
+    event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
     event VoteAddressEdited(address indexed operatorAddress, bytes newVoteAddress);
 
     receive() external payable;
@@ -153,7 +153,7 @@ interface MiniValidators {
             uint256 totalLength
         );
     function getMiniValidatorRewardRecord(address operatorAddress, uint256 index) external view returns (uint256);
-    function getMiniValidatorTotalPooledBNBRecord(address operatorAddress, uint256 index)
+    function getMiniValidatorTotalPooledX1Record(address operatorAddress, uint256 index)
         external
         view
         returns (uint256);
@@ -174,8 +174,8 @@ interface MiniValidators {
     function maxFelonyBetweenBreatheBlock() external view returns (uint256);
     function maxNumOfActiveMiniValidators() external view returns (uint256);
     function maxNumOfMiniValidators() external view returns (uint256);
-    function minDelegationBNBChange() external view returns (uint256);
-    function minSelfDelegationBNB() external view returns (uint256);
+    function minDelegationX1Change() external view returns (uint256);
+    function minSelfDelegationX1() external view returns (uint256);
     function miniValidatorWhitelist(address) external view returns (bool);
     function misdemeanor(address miniValidator) external;
     function misdemeanorJailTime() external view returns (uint256);

@@ -15,7 +15,7 @@ contract GovHubTest is Deployer {
         bytes memory valueBytes = abi.encode(value);
         vm.expectEmit();
         emit failReasonWithStr("unknown param");
-        _updateParamByGovHub(key, valueBytes, address(bscValidatorSet));
+        _updateParamByGovHub(key, valueBytes, address(validatorSet));
     }
 
     function testGovSlash(uint16 value1, uint16 value2) public {

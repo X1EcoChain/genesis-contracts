@@ -1,33 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.10;
 
@@ -46,5 +16,5 @@ interface System {
     function TIMELOCK_ADDR() external view returns (address);
     function VALIDATOR_CONTRACT_ADDR() external view returns (address);
     function alreadyInit() external view returns (bool);
-    function bscChainID() external view returns (uint16);
+    function x1ecoChainId() external view returns (uint16);
 }

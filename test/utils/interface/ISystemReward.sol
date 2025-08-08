@@ -24,7 +24,7 @@ interface SystemReward {
     function TIMELOCK_ADDR() external view returns (address);
     function VALIDATOR_CONTRACT_ADDR() external view returns (address);
     function alreadyInit() external view returns (bool);
-    function bscChainID() external view returns (uint16);
+    function x1ecoChainId() external view returns (uint16);
     function claimRewards(address payable to, uint256 amount) external returns (uint256);
     function isOperator(address addr) external view returns (bool);
     function numOperator() external view returns (uint256);

@@ -2,16 +2,16 @@ pragma solidity ^0.8.10;
 
 import "forge-std/Test.sol";
 
-import "./utils/interface/IBSCValidatorSetTool.sol";
+import "./utils/interface/IValidatorSetTool.sol";
 
 contract ToolTest is Test {
-    BSCValidatorSetTool public tool;
+    ValidatorSetTool public tool;
 
     function setUp() public {
         // deploy tool contract
-        address toolAddr = deployCode("BSCValidatorSetTool.sol");
-        tool = BSCValidatorSetTool(toolAddr);
-        vm.label(toolAddr, "BSCValidatorSetTool");
+        address toolAddr = deployCode("ValidatorSetTool.sol");
+        tool = ValidatorSetTool(toolAddr);
+        vm.label(toolAddr, "ValidatorSetTool");
     }
 
     function testDecodeHeader() public {

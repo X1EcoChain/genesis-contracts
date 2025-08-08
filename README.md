@@ -1,6 +1,6 @@
-# bsc-genesis-contracts
+# x1eco-genesis-contracts
 
-This repo hold all the genesis contracts on BNB Smart chain. More details in [doc-site](https://docs.bnbchain.org/docs/learn/system-contract).
+This repo hold all the genesis contracts on X1Eco chain.
 
 ## Prepare
 
@@ -31,10 +31,10 @@ nvm install  12.18.3 && nvm use 12.18.3
 
 ## Unit test
 
-Add follow line to .env file in project dir, replace `archive_node` with a valid bsc mainnet node url which should be in archive mode:
+Add follow line to .env file in project dir, replace `archive_node` with a valid x1eco mainnet node url which should be in archive mode:
 
 ```text
-RPC_BSC=${archive_node}
+RPC_URL=${archive_node}
 ```
 
 You can get a free archive node endpoint from https://nodereal.io/.
@@ -54,14 +54,14 @@ All system contracts will be flattened and output into `${workspace}/contracts/f
 
 ## How to generate genesis file
 
-1. Edit `init_holders.js` file to alloc the initial BNB holder.
+1. Edit `init_holders.js` file to alloc the initial X1 holder.
 2. Edit `validators.js` file to alloc the initial validator set.
 3. Edit system contracts setting as needed.
 4. Run `node scripts/generate-genesis.js` will generate genesis.json
 
 ## How to generate mainnet/testnet/dev genesis file
 
-```shell 
+```shell
 poetry run python -m scripts.generate ${network}
 ```
 Check the `genesis.json` file, and you can get the exact compiled bytecode for different network.
@@ -77,16 +77,6 @@ forge build
 
 // generate interface
 cast interface ${workspace}/out/{contract_name}.sol/${contract_name}.json -p ^0.8.0 -n ${contract_name} > ${workspace}/test/utils/interface/I${contract_name}.sol
-```
-
-## BEP-171 unlock bot
-```shell script
-npm install ts-node -g
-
-cp .env.example .env
-# set UNLOCK_RECEIVER, OPERATOR_PRIVATE_KEY to .env
-
-ts-node scripts/bep171-unlock-bot.ts 
 ```
 
 ## License

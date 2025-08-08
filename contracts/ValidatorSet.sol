@@ -7,13 +7,13 @@ import "./lib/0.6.x/BytesToTypes.sol";
 import "./lib/0.6.x/Memory.sol";
 import "./interface/0.6.x/ISlashIndicator.sol";
 import "./interface/0.6.x/IParamSubscriber.sol";
-import "./interface/0.6.x/IBSCValidatorSet.sol";
+import "./interface/0.6.x/IValidatorSet.sol";
 import "./interface/0.6.x/IStakeHub.sol";
 import "./interface/0.6.x/IMiniValidators.sol";
 import "./lib/0.6.x/SafeMath.sol";
 import "./lib/0.6.x/RLPDecode.sol";
 
-contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
+contract ValidatorSet is IValidatorSet, System, IParamSubscriber {
     using SafeMath for uint256;
 
     using RLPDecode for *;
@@ -46,7 +46,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     uint256 public burnRatio;
     uint256 public miniValidatorRatio;
 
-    // BEP-127 Temporary Maintenance
+    // DEX-127 Temporary Maintenance
     uint256 public constant INIT_MAX_NUM_OF_MAINTAINING = 3;
     uint256 public constant INIT_MAINTAIN_SLASH_SCALE = 2;
 
@@ -57,12 +57,12 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     // Corresponds strictly to currentValidatorSet
     // validatorExtraSet[index] = the `ValidatorExtra` info of currentValidatorSet[index]
     ValidatorExtra[] public validatorExtraSet;
-    // BEP-131 candidate validator
+    // DEX-131 candidate validator
     uint256 public numOfCabinets;
     uint256 public maxNumOfCandidates;
     uint256 public maxNumOfWorkingCandidates;
 
-    // BEP-126 Fast Finality
+    // DEX-126 Fast Finality
     uint256 public constant INIT_SYSTEM_REWARD_RATIO = 1000; // 1000/10000 is 1/10
     uint256 public constant MAX_SYSTEM_REWARD_BALANCE = 100 ether;
 
@@ -73,11 +73,11 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     bytes[] public currentVoteAddrFullSet;
     bool public isSystemRewardIncluded;
 
-    // BEP-294 BC-fusion
+    // DEX-294 BC-fusion
     Validator[] private _tmpMigratedValidatorSet; // @dev deprecated
     bytes[] private _tmpMigratedVoteAddrs; // @dev deprecated
 
-    // BEP-341 Validators can produce consecutive blocks
+    // DEX-341 Validators can produce consecutive blocks
     uint256 public turnLength; // Consecutive number of blocks a validator receives priority for block production
     uint256 public systemRewardAntiMEVRatio;
 
@@ -102,10 +102,10 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     }
 
     struct ValidatorExtra {
-        // BEP-127 Temporary Maintenance
+        // DEX-127 Temporary Maintenance
         uint256 enterMaintenanceHeight; // the height from where the validator enters Maintenance
         bool isMaintaining;
-        // BEP-126 Fast Finality
+        // DEX-126 Fast Finality
         bytes voteAddress;
         // reserve for future use
         uint256[19] slots;
@@ -738,7 +738,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     }
 
     /**
-     * @dev Enter maintenance for current validators. refer to https://github.com/bnb-chain/BEPs/blob/master/BEP127.md
+     * @dev Enter maintenance for current validators. refer to https://github.com/x1-chain/DEXs/blob/master/DEX127.md
      */
     function enterMaintenance() external initValidatorExtraSet {
         // check maintain config
@@ -755,7 +755,7 @@ contract BSCValidatorSet is IBSCValidatorSet, System, IParamSubscriber {
     }
 
     /**
-     * @dev Exit maintenance for current validators. refer to https://github.com/bnb-chain/BEPs/blob/master/BEP127.md
+     * @dev Exit maintenance for current validators. refer to https://github.com/x1-chain/DEXs/blob/master/DEX127.md
      */
     function exitMaintenance() external {
         uint256 index = getCurrentValidatorIndex(msg.sender);

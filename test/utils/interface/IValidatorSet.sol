@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.10;
 
-interface BSCValidatorSet {
+interface ValidatorSet {
     event batchTransfer(uint256 amount);
     event batchTransferFailed(uint256 indexed amount, string reason);
     event batchTransferLowerFailed(uint256 indexed amount, bytes reason);
@@ -54,7 +54,7 @@ interface BSCValidatorSet {
     function VALIDATOR_CONTRACT_ADDR() external view returns (address);
     function addToValidatorWhitelist(address[] memory _consensusAddrs) external;
     function alreadyInit() external view returns (bool);
-    function bscChainID() external view returns (uint16);
+    function x1ecoChainId() external view returns (uint16);
     function burnRatio() external view returns (uint256);
     function canEnterMaintenance(uint256 index) external view returns (bool);
     function currentValidatorSet(uint256)

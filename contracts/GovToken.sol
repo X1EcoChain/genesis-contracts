@@ -18,8 +18,8 @@ contract GovToken is
     ERC20VotesUpgradeable
 {
     /*----------------- constants -----------------*/
-    string private constant NAME = "BSC Governance Token";
-    string private constant SYMBOL = "govBNB";
+    string private constant NAME = "X1Eco Governance Token";
+    string private constant SYMBOL = "govX1";
 
     /*----------------- errors -----------------*/
     // @notice signature: 0x8cd22d19
@@ -43,7 +43,7 @@ contract GovToken is
 
     /*----------------- external functions -----------------*/
     /**
-     * @dev Sync the account's govBNB amount to the actual BNB value of the StakingCredit he holds
+     * @dev Sync the account's govX1 amount to the actual X1 value of the StakingCredit he holds
      * @param stakeCredit the stakeCredit Token contract
      * @param account the account to sync gov tokens to
      */
@@ -52,7 +52,7 @@ contract GovToken is
     }
 
     /**
-     * @dev Batch sync the account's govBNB amount to the actual BNB value of the StakingCredit he holds
+     * @dev Batch sync the account's govX1 amount to the actual X1 value of the StakingCredit he holds
      * @param stakeCredits the stakeCredit Token contracts
      * @param account the account to sync gov tokens to
      */
@@ -64,7 +64,7 @@ contract GovToken is
     }
 
     /**
-     * @dev delegate govBNB votes to delegatee
+     * @dev delegate govX1 votes to delegatee
      * @param delegator the delegator
      * @param delegatee the delegatee
      */
@@ -84,16 +84,16 @@ contract GovToken is
 
     /*----------------- internal functions -----------------*/
     function _sync(address stakeCredit, address account) internal {
-        uint256 latestBNBAmount = IStakeCredit(stakeCredit).getPooledBNB(account);
+        uint256 latestX1Amount = IStakeCredit(stakeCredit).getPooledX1(account);
         uint256 _mintedAmount = mintedMap[stakeCredit][account];
 
-        if (_mintedAmount < latestBNBAmount) {
-            uint256 _needMint = latestBNBAmount - _mintedAmount;
-            mintedMap[stakeCredit][account] = latestBNBAmount;
+        if (_mintedAmount < latestX1Amount) {
+            uint256 _needMint = latestX1Amount - _mintedAmount;
+            mintedMap[stakeCredit][account] = latestX1Amount;
             _mint(account, _needMint);
-        } else if (_mintedAmount > latestBNBAmount) {
-            uint256 _needBurn = _mintedAmount - latestBNBAmount;
-            mintedMap[stakeCredit][account] = latestBNBAmount;
+        } else if (_mintedAmount > latestX1Amount) {
+            uint256 _needBurn = _mintedAmount - latestX1Amount;
+            mintedMap[stakeCredit][account] = latestX1Amount;
             _burn(account, _needBurn);
         }
     }

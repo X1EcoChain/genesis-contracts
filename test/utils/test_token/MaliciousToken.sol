@@ -26,7 +26,7 @@ contract MaliciousToken is Context, ITestToken, Ownable {
     }
 
     /**
-     * @dev Returns the bep token owner.
+     * @dev Returns the dex token owner.
      */
     function getOwner() external view returns (address) {
         return owner();
@@ -54,14 +54,14 @@ contract MaliciousToken is Context, ITestToken, Ownable {
     }
 
     /**
-     * @dev See {BEP20-totalSupply}.
+     * @dev See {DEX20-totalSupply}.
      */
     function totalSupply() external view returns (uint256) {
         return _totalSupply;
     }
 
     /**
-     * @dev See {BEP20-balanceOf}.
+     * @dev See {DEX20-balanceOf}.
      */
     function balanceOf(address account) external view returns (uint256) {
         return _balances[account];
@@ -75,14 +75,14 @@ contract MaliciousToken is Context, ITestToken, Ownable {
     }
 
     /**
-     * @dev See {BEP20-allowance}.
+     * @dev See {DEX20-allowance}.
      */
     function allowance(address owner, address spender) external view returns (uint256) {
         return _allowances[owner][spender];
     }
 
     /**
-     * @dev See {BEP20-approve}.
+     * @dev See {DEX20-approve}.
      *
      * Requirements:
      *
@@ -94,10 +94,10 @@ contract MaliciousToken is Context, ITestToken, Ownable {
     }
 
     /**
-     * @dev See {BEP20-transferFrom}.
+     * @dev See {DEX20-transferFrom}.
      *
      * Emits an {Approval} event indicating the updated allowance. This is not
-     * required by the EIP. See the note at the beginning of {BEP20};
+     * required by the EIP. See the note at the beginning of {DEX20};
      *
      * Requirements:
      * - `sender` and `recipient` cannot be the zero address.
@@ -106,7 +106,7 @@ contract MaliciousToken is Context, ITestToken, Ownable {
      * `amount`.
      */
     function transferFrom(address sender, address recipient, uint256 amount) external returns (bool) {
-        require(_allowances[sender][_msgSender()] >= amount, "BEP20: transfer amount exceeds allowance");
+        require(_allowances[sender][_msgSender()] >= amount, "DEX20: transfer amount exceeds allowance");
         _transfer(sender, recipient, amount);
         _approve(sender, _msgSender(), _allowances[sender][_msgSender()] - amount);
         return true;
@@ -116,7 +116,7 @@ contract MaliciousToken is Context, ITestToken, Ownable {
      * @dev Atomically increases the allowance granted to `spender` by the caller.
      *
      * This is an alternative to {approve} that can be used as a mitigation for
-     * problems described in {BEP20-approve}.
+     * problems described in {DEX20-approve}.
      *
      * Emits an {Approval} event indicating the updated allowance.
      *
@@ -133,7 +133,7 @@ contract MaliciousToken is Context, ITestToken, Ownable {
      * @dev Atomically decreases the allowance granted to `spender` by the caller.
      *
      * This is an alternative to {approve} that can be used as a mitigation for
-     * problems described in {BEP20-approve}.
+     * problems described in {DEX20-approve}.
      *
      * Emits an {Approval} event indicating the updated allowance.
      *
@@ -163,8 +163,8 @@ contract MaliciousToken is Context, ITestToken, Ownable {
      * - `sender` must have a balance of at least `amount`.
      */
     function _transfer(address sender, address recipient, uint256 amount) internal {
-        require(sender != address(0), "BEP20: transfer from the zero address");
-        require(recipient != address(0), "BEP20: transfer to the zero address");
+        require(sender != address(0), "DEX20: transfer from the zero address");
+        require(recipient != address(0), "DEX20: transfer to the zero address");
 
         _balances[sender] = _balances[sender] - amount;
         _balances[recipient] = _balances[recipient] + amount;
@@ -182,7 +182,7 @@ contract MaliciousToken is Context, ITestToken, Ownable {
      * - `to` cannot be the zero address.
      */
     function _mint(address account, uint256 amount) internal {
-        require(account != address(0), "BEP20: mint to the zero address");
+        require(account != address(0), "DEX20: mint to the zero address");
 
         _totalSupply = _totalSupply + amount;
         _balances[account] = _balances[account] + amount;
@@ -201,7 +201,7 @@ contract MaliciousToken is Context, ITestToken, Ownable {
      * - `account` must have at least `amount` tokens.
      */
     function _burn(address account, uint256 amount) internal {
-        require(account != address(0), "BEP20: burn from the zero address");
+        require(account != address(0), "DEX20: burn from the zero address");
 
         _balances[account] = _balances[account] - amount;
         _totalSupply = _totalSupply - amount;
@@ -222,8 +222,8 @@ contract MaliciousToken is Context, ITestToken, Ownable {
      * - `spender` cannot be the zero address.
      */
     function _approve(address owner, address spender, uint256 amount) internal {
-        require(owner != address(0), "BEP20: approve from the zero address");
-        require(spender != address(0), "BEP20: approve to the zero address");
+        require(owner != address(0), "DEX20: approve from the zero address");
+        require(spender != address(0), "DEX20: approve to the zero address");
 
         _allowances[owner][spender] = amount;
         emit Approval(owner, spender, amount);

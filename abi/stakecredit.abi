@@ -184,7 +184,7 @@
   },
   {
     "type": "function",
-    "name": "getPooledBNB",
+    "name": "getPooledX1",
     "inputs": [
       {
         "name": "account",
@@ -203,7 +203,7 @@
   },
   {
     "type": "function",
-    "name": "getPooledBNBByShares",
+    "name": "getPooledX1ByShares",
     "inputs": [
       {
         "name": "shares",
@@ -222,10 +222,10 @@
   },
   {
     "type": "function",
-    "name": "getSharesByPooledBNB",
+    "name": "getSharesByPooledX1",
     "inputs": [
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -283,7 +283,7 @@
   },
   {
     "type": "function",
-    "name": "lockedBNBs",
+    "name": "lockedX1s",
     "inputs": [
       {
         "name": "delegator",
@@ -361,7 +361,7 @@
     "name": "slash",
     "inputs": [
       {
-        "name": "slashBnbAmount",
+        "name": "slashX1Amount",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -390,7 +390,7 @@
   },
   {
     "type": "function",
-    "name": "totalPooledBNB",
+    "name": "totalPooledX1",
     "inputs": [],
     "outputs": [
       {
@@ -403,7 +403,7 @@
   },
   {
     "type": "function",
-    "name": "totalPooledBNBRecord",
+    "name": "totalPooledX1Record",
     "inputs": [
       {
         "name": "",
@@ -503,7 +503,7 @@
     ],
     "outputs": [
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -537,7 +537,7 @@
             "internalType": "uint256"
           },
           {
-            "name": "bnbAmount",
+            "name": "x1Amount",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -587,7 +587,7 @@
     ],
     "outputs": [
       {
-        "name": "bnbAmount",
+        "name": "x1Amount",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -756,6 +756,11 @@
   },
   {
     "type": "error",
+    "name": "OnlyOwner",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "OnlySystemContract",
     "inputs": [
       {
@@ -823,7 +828,7 @@
   },
   {
     "type": "error",
-    "name": "ZeroTotalPooledBNB",
+    "name": "ZeroTotalPooledX1",
     "inputs": []
   },
   {

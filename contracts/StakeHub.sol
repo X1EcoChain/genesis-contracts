@@ -7,7 +7,7 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 
 import "./SystemV2.sol";
 import "./extension/Protectable.sol";
-import "./interface/0.8.x/IBSCValidatorSet.sol";
+import "./interface/0.8.x/IValidatorSet.sol";
 import "./interface/0.8.x/IGovToken.sol";
 import "./interface/0.8.x/IStakeCredit.sol";
 import "./lib/0.8.x/Utils.sol";
@@ -90,8 +90,8 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     uint256 public transferGasLimit;
 
     // stake params
-    uint256 public minSelfDelegationBNB;
-    uint256 public minDelegationBNBChange;
+    uint256 public minSelfDelegationX1;
+    uint256 public minDelegationX1Change;
     uint256 public maxElectedValidators;
     uint256 public unbondPeriod;
     uint256 public redelegateFeeRate;
@@ -139,7 +139,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         address operatorAddress; // the operator address of the target validator to delegate to
         address delegator; // the beneficiary of the delegation
         address refundAddress; // the Beacon Chain address to refund the fund if migration failed
-        uint256 amount; // the amount of BNB to be migrated(decimal: 18)
+        uint256 amount; // the amount of X1 to be migrated(decimal: 18)
     }
 
     enum StakeMigrationRespCode {
@@ -196,15 +196,15 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     event CommissionRateEdited(address indexed operatorAddress, uint64 newCommissionRate);
     event DescriptionEdited(address indexed operatorAddress);
     event VoteAddressEdited(address indexed operatorAddress, bytes newVoteAddress);
-    event Delegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 bnbAmount);
-    event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 bnbAmount);
+    event Delegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
+    event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
     event Redelegated(
         address indexed srcValidator,
         address indexed dstValidator,
         address indexed delegator,
         uint256 oldShares,
         uint256 newShares,
-        uint256 bnbAmount
+        uint256 x1Amount
     );
     event RewardDistributed(address indexed operatorAddress, uint256 reward);
     event RewardDistributeFailed(address indexed operatorAddress, bytes failReason);
@@ -214,12 +214,12 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     event ValidatorJailed(address indexed operatorAddress);
     event ValidatorEmptyJailed(address indexed operatorAddress);
     event ValidatorUnjailed(address indexed operatorAddress);
-    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 bnbAmount);
+    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 x1Amount);
     event AgentChanged(address indexed operatorAddress, address indexed oldAgent, address indexed newAgent);
 
-    event MigrateSuccess(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 bnbAmount); // @dev deprecated
+    event MigrateSuccess(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount); // @dev deprecated
     event MigrateFailed(
-        address indexed operatorAddress, address indexed delegator, uint256 bnbAmount, StakeMigrationRespCode respCode
+        address indexed operatorAddress, address indexed delegator, uint256 x1Amount, StakeMigrationRespCode respCode
     ); // @dev deprecated
     event UnexpectedPackage(uint8 channelId, bytes msgBytes); // @dev deprecated
 
@@ -238,17 +238,17 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     }
 
     receive() external payable {
-        // to prevent BNB from being lost
+        // to prevent X1 from being lost
         if (_receiveFundStatus != _ENABLE) revert();
     }
 
     /**
-     * @dev this function is invoked by BSC Parlia consensus engine during the hard fork
+     * @dev this function is invoked by Parlia consensus engine during the hard fork
      */
     function initialize() external initializer onlyCoinbase onlyZeroGasPrice {
         transferGasLimit = 5000;
-        minSelfDelegationBNB = 2_000 ether;
-        minDelegationBNBChange = 1 ether;
+        minSelfDelegationX1 = 2_000 ether;
+        minDelegationX1Change = 1 ether;
         maxElectedValidators = 25;
         unbondPeriod = 7 days;
         redelegateFeeRate = 2;
@@ -317,8 +317,8 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         bytes32 monikerHash = keccak256(abi.encodePacked(description.moniker));
         if (_monikerSet[monikerHash]) revert DuplicateMoniker();
 
-        uint256 delegation = msg.value - LOCK_AMOUNT; // create validator need to lock 1 BNB
-        if (delegation < minSelfDelegationBNB) revert SelfDelegationNotEnough();
+        uint256 delegation = msg.value - LOCK_AMOUNT; // create validator need to lock 1 X1
+        if (delegation < minSelfDelegationX1) revert SelfDelegationNotEnough();
 
         if (consensusAddress == address(0)) revert InvalidConsensusAddress();
         if (
@@ -358,13 +358,13 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function editConsensusAddress(
         address newConsensusAddress
-    ) external whenNotPaused notInBlackList validatorExist(_bep410MsgSender()) {
+    ) external whenNotPaused notInBlackList validatorExist(_dex410MsgSender()) {
         if (newConsensusAddress == address(0)) revert InvalidConsensusAddress();
         if (consensusToOperator[newConsensusAddress] != address(0)) {
             revert DuplicateConsensusAddress();
         }
 
-        address operatorAddress = _bep410MsgSender();
+        address operatorAddress = _dex410MsgSender();
         Validator storage valInfo = _validators[operatorAddress];
         if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
 
@@ -381,8 +381,8 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function editCommissionRate(
         uint64 commissionRate
-    ) external whenNotPaused notInBlackList validatorExist(_bep410MsgSender()) {
-        address operatorAddress = _bep410MsgSender();
+    ) external whenNotPaused notInBlackList validatorExist(_dex410MsgSender()) {
+        address operatorAddress = _dex410MsgSender();
         Validator storage valInfo = _validators[operatorAddress];
         if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
 
@@ -404,8 +404,8 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function editDescription(
         Description memory description
-    ) external whenNotPaused notInBlackList validatorExist(_bep410MsgSender()) {
-        address operatorAddress = _bep410MsgSender();
+    ) external whenNotPaused notInBlackList validatorExist(_dex410MsgSender()) {
+        address operatorAddress = _dex410MsgSender();
         Validator storage valInfo = _validators[operatorAddress];
         if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
 
@@ -423,9 +423,9 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     function editVoteAddress(
         bytes calldata newVoteAddress,
         bytes calldata blsProof
-    ) external whenNotPaused notInBlackList validatorExist(_bep410MsgSender()) {
+    ) external whenNotPaused notInBlackList validatorExist(_dex410MsgSender()) {
         // proof-of-possession verify
-        address operatorAddress = _bep410MsgSender();
+        address operatorAddress = _dex410MsgSender();
         if (!_checkVoteAddress(operatorAddress, newVoteAddress, blsProof)) revert InvalidVoteAddress();
         if (voteToOperator[newVoteAddress] != address(0)) {
             revert DuplicateVoteAddress();
@@ -451,7 +451,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         Validator storage valInfo = _validators[operatorAddress];
         if (!valInfo.jailed) revert ValidatorNotJailed();
 
-        if (IStakeCredit(valInfo.creditContract).getPooledBNB(operatorAddress) < minSelfDelegationBNB) {
+        if (IStakeCredit(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
             revert SelfDelegationNotEnough();
         }
         if (valInfo.jailUntil > block.timestamp) revert JailTimeNotExpired();
@@ -469,15 +469,15 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         address operatorAddress,
         bool delegateVotePower
     ) external payable whenNotPaused notInBlackList validatorExist(operatorAddress) {
-        uint256 bnbAmount = msg.value;
-        if (bnbAmount < minDelegationBNBChange) revert DelegationAmountTooSmall();
+        uint256 x1Amount = msg.value;
+        if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
 
         address delegator = msg.sender;
         Validator memory valInfo = _validators[operatorAddress];
         if ((!isDelegationEnabled || valInfo.jailed) && delegator != operatorAddress) revert OnlySelfDelegation();
 
-        uint256 shares = IStakeCredit(valInfo.creditContract).delegate{ value: bnbAmount }(delegator);
-        emit Delegated(operatorAddress, delegator, shares, bnbAmount);
+        uint256 shares = IStakeCredit(valInfo.creditContract).delegate{ value: x1Amount }(delegator);
+        emit Delegated(operatorAddress, delegator, shares, x1Amount);
 
         IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, delegator);
         if (delegateVotePower) {
@@ -486,7 +486,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     }
 
     /**
-     * @dev Undelegate BNB from a validator, fund is only claimable few days later
+     * @dev Undelegate X1 from a validator, fund is only claimable few days later
      * @param operatorAddress the operator address of the validator to be undelegated from
      * @param shares the shares to be undelegated
      */
@@ -499,8 +499,8 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         address delegator = msg.sender;
         Validator memory valInfo = _validators[operatorAddress];
 
-        uint256 bnbAmount = IStakeCredit(valInfo.creditContract).undelegate(delegator, shares);
-        emit Undelegated(operatorAddress, delegator, shares, bnbAmount);
+        uint256 x1Amount = IStakeCredit(valInfo.creditContract).undelegate(delegator, shares);
+        emit Undelegated(operatorAddress, delegator, shares, x1Amount);
 
         if (delegator == operatorAddress) {
             _checkValidatorSelfDelegation(operatorAddress);
@@ -536,23 +536,23 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         Validator memory dstValInfo = _validators[dstValidator];
         if ((!isDelegationEnabled || dstValInfo.jailed) && delegator != dstValidator) revert OnlySelfDelegation();
 
-        uint256 bnbAmount = IStakeCredit(srcValInfo.creditContract).unbond(delegator, shares);
-        if (bnbAmount < minDelegationBNBChange) revert DelegationAmountTooSmall();
+        uint256 x1Amount = IStakeCredit(srcValInfo.creditContract).unbond(delegator, shares);
+        if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
         // check if the srcValidator has enough self delegation
         if (
             delegator == srcValidator
-                && IStakeCredit(srcValInfo.creditContract).getPooledBNB(srcValidator) < minSelfDelegationBNB
+                && IStakeCredit(srcValInfo.creditContract).getPooledX1(srcValidator) < minSelfDelegationX1
         ) {
             revert SelfDelegationNotEnough();
         }
 
-        uint256 feeCharge = bnbAmount * redelegateFeeRate / REDELEGATE_FEE_RATE_BASE;
+        uint256 feeCharge = x1Amount * redelegateFeeRate / REDELEGATE_FEE_RATE_BASE;
         (bool success,) = dstValInfo.creditContract.call{ value: feeCharge }("");
         if (!success) revert TransferFailed();
 
-        bnbAmount -= feeCharge;
-        uint256 newShares = IStakeCredit(dstValInfo.creditContract).delegate{ value: bnbAmount }(delegator);
-        emit Redelegated(srcValidator, dstValidator, delegator, shares, newShares, bnbAmount);
+        x1Amount -= feeCharge;
+        uint256 newShares = IStakeCredit(dstValInfo.creditContract).delegate{ value: x1Amount }(delegator);
+        emit Redelegated(srcValidator, dstValidator, delegator, shares, newShares, x1Amount);
 
         address[] memory stakeCredits = new address[](2);
         stakeCredits[0] = srcValInfo.creditContract;
@@ -564,7 +564,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     }
 
     /**
-     * @dev Claim the undelegated BNB from the pool after unbondPeriod
+     * @dev Claim the undelegated X1 from the pool after unbondPeriod
      * @param operatorAddress the operator address of the validator
      * @param requestNumber the request number of the undelegation. 0 means claim all
      */
@@ -573,7 +573,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     }
 
     /**
-     * @dev Claim the undelegated BNB from the pools after unbondPeriod
+     * @dev Claim the undelegated X1 from the pools after unbondPeriod
      * @param operatorAddresses the operator addresses of the validator
      * @param requestNumbers numbers of the undelegation requests. 0 means claim all
      */
@@ -725,20 +725,20 @@ contract StakeHub is SystemV2, Initializable, Protectable {
             uint256 newTransferGasLimit = value.bytesToUint256(32);
             if (newTransferGasLimit < 2300 || newTransferGasLimit > 10_000) revert InvalidValue(key, value);
             transferGasLimit = newTransferGasLimit;
-        } else if (key.compareStrings("minSelfDelegationBNB")) {
+        } else if (key.compareStrings("minSelfDelegationX1")) {
             if (value.length != 32) revert InvalidValue(key, value);
-            uint256 newMinSelfDelegationBNB = value.bytesToUint256(32);
-            if (newMinSelfDelegationBNB < 1000 ether || newMinSelfDelegationBNB > 100_000 ether) {
+            uint256 newMinSelfDelegationX1 = value.bytesToUint256(32);
+            if (newMinSelfDelegationX1 < 1000 ether || newMinSelfDelegationX1 > 100_000 ether) {
                 revert InvalidValue(key, value);
             }
-            minSelfDelegationBNB = newMinSelfDelegationBNB;
-        } else if (key.compareStrings("minDelegationBNBChange")) {
+            minSelfDelegationX1 = newMinSelfDelegationX1;
+        } else if (key.compareStrings("minDelegationX1Change")) {
             if (value.length != 32) revert InvalidValue(key, value);
-            uint256 newMinDelegationBNBChange = value.bytesToUint256(32);
-            if (newMinDelegationBNBChange < 0.1 ether || newMinDelegationBNBChange > 10 ether) {
+            uint256 newMinDelegationX1Change = value.bytesToUint256(32);
+            if (newMinDelegationX1Change < 0.1 ether || newMinDelegationX1Change > 10 ether) {
                 revert InvalidValue(key, value);
             }
-            minDelegationBNBChange = newMinDelegationBNBChange;
+            minDelegationX1Change = newMinDelegationX1Change;
         } else if (key.compareStrings("maxElectedValidators")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newMaxElectedValidators = value.bytesToUint256(32);
@@ -815,11 +815,11 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      * @param operatorAddress the operator address of the validator
      * @param index the index of the day to query(timestamp / 1 days)
      *
-     * @return the validator's total pooled BNB of the day
+     * @return the validator's total pooled X1 of the day
      */
-    function getValidatorTotalPooledBNBRecord(address operatorAddress, uint256 index) external view returns (uint256) {
+    function getValidatorTotalPooledX1Record(address operatorAddress, uint256 index) external view returns (uint256) {
         if (!_validatorSet.contains(operatorAddress)) revert ValidatorNotExisted();
-        return IStakeCredit(_validators[operatorAddress].creditContract).totalPooledBNBRecord(index);
+        return IStakeCredit(_validators[operatorAddress].creditContract).totalPooledX1Record(index);
     }
 
     /**
@@ -995,7 +995,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
             address operatorAddress = _validatorSet.at(offset + i);
             Validator memory valInfo = _validators[operatorAddress];
             consensusAddrs[i] = valInfo.consensusAddress;
-            votingPowers[i] = valInfo.jailed ? 0 : IStakeCredit(valInfo.creditContract).totalPooledBNB();
+            votingPowers[i] = valInfo.jailed ? 0 : IStakeCredit(valInfo.creditContract).totalPooledX1();
             voteAddrs[i] = valInfo.voteAddress;
         }
     }
@@ -1078,9 +1078,9 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         if (valInfo.jailed) {
             return;
         }
-        if (IStakeCredit(valInfo.creditContract).getPooledBNB(operatorAddress) < minSelfDelegationBNB) {
+        if (IStakeCredit(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
             _jailValidator(valInfo, block.timestamp + downtimeJailTime);
-            IBSCValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(valInfo.consensusAddress);
+            IValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(valInfo.consensusAddress);
         }
     }
 
@@ -1119,11 +1119,11 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     }
 
     function _claim(address operatorAddress, uint256 requestNumber) internal validatorExist(operatorAddress) {
-        uint256 bnbAmount = IStakeCredit(_validators[operatorAddress].creditContract).claim(msg.sender, requestNumber);
-        emit Claimed(operatorAddress, msg.sender, bnbAmount);
+        uint256 x1Amount = IStakeCredit(_validators[operatorAddress].creditContract).claim(msg.sender, requestNumber);
+        emit Claimed(operatorAddress, msg.sender, x1Amount);
     }
 
-    function _bep410MsgSender() internal view returns (address) {
+    function _dex410MsgSender() internal view returns (address) {
         if (agentToOperator[msg.sender] != address(0)) {
             return agentToOperator[msg.sender];
         }

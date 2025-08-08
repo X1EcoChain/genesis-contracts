@@ -38,15 +38,15 @@ function readByteCode(key, contractFile) {
 
 // compile files
 Promise.all([
-  readByteCode('validatorContract', 'out/BSCValidatorSet.sol/BSCValidatorSet.json'),
+  readByteCode('validatorContract', 'out/ValidatorSet.sol/ValidatorSet.json'),
   readByteCode('systemRewardContract', 'out/SystemReward.sol/SystemReward.json'),
   readByteCode('slashContract', 'out/SlashIndicator.sol/SlashIndicator.json'),
   readByteCode('govHub', 'out/GovHub.sol/GovHub.json'),
   readByteCode('stakeHub', 'out/StakeHub.sol/StakeHub.json'),
   readByteCode('stakeCredit', 'out/StakeCredit.sol/StakeCredit.json'),
-  readByteCode('governor', 'out/BSCGovernor.sol/BSCGovernor.json'),
+  readByteCode('governor', 'out/Governor.sol/Governor.json'),
   readByteCode('govToken', 'out/GovToken.sol/GovToken.json'),
-  readByteCode('timelock', 'out/BSCTimelock.sol/BSCTimelock.json'),
+  readByteCode('timelock', 'out/Timelock.sol/Timelock.json'),
   readByteCode('miniValidators', 'out/MiniValidators.sol/MiniValidators.json'),
   readByteCode('stakeCreditMini', 'out/StakeCreditMini.sol/StakeCreditMini.json'),
   readByteCode('owner', 'out/Owner.sol/Owner.json'),

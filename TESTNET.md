@@ -33,7 +33,7 @@ const validators = [
   {
     consensusAddr: '<consensus_address>',
     feeAddr: '<consensus_address>',
-    bscFeeAddr: '<consensus_address>',
+    extraFeeAddr: '<consensus_address>',
     votingPower: 0x000001d1a94a2000,
   },
 ];
@@ -53,7 +53,7 @@ const init_holders = [
      balance: BigInt('<balance_2>').toString(16) // in wei
   },{
      address: '<validator_1_operator_address>',
-     balance: BigInt('<balance_for_stake>').toString(16) // at least minSelfDelegationBNB (2001 ether in wei)
+     balance: BigInt('<balance_for_stake>').toString(16) // at least minSelfDelegationX1 (2001 ether in wei)
   },{
      address: '<validator_2_operator_address>',
      balance: BigInt('<balance_for_stake>').toString(16)
@@ -109,8 +109,8 @@ nohup ./geth --datadir ${DATADIR} --config ${DATADIR}/config.toml \
     --mine --vote --monitor.maliciousvote \
     > ${DATADIR}/node.log 2>&1 &
 ```
-5. Refer to the `${DATADIR}/bsc.log` and `${DATADIR}/node.log` for node logs
-6. After about a minute of nodes running, register the validators in the stakehub using the `create-validator` program from `deploy-scripts` repository (need to build it beforehand):
+1. Refer to the `${DATADIR}/node.log` for node logs
+2. After about a minute of nodes running, register the validators in the stakehub using the `create-validator` program from `deploy-scripts` repository (need to build it beforehand):
 ```bash
 ../deploy-scripts/create-validator/create-validator --consensus-key-dir ${DATADIR} --vote-key-dir ${DATADIR} --password-path ${PWD}/pass --amount 2001 --validator-desc "InitVal1" --use-separate-keys --rpc-url http://127.0.0.1:8545
 ```

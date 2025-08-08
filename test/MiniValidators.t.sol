@@ -6,10 +6,10 @@ import "./utils/Deployer.sol";
 
 interface IStakeCredit {
     function balanceOf(address account) external view returns (uint256);
-    function totalPooledBNB() external view returns (uint256);
+    function totalPooledX1() external view returns (uint256);
     function totalSupply() external view returns (uint256);
-    function getPooledBNBByShares(uint256 shares) external view returns (uint256);
-    function getSharesByPooledBNB(uint256 bnbAmount) external view returns (uint256);
+    function getPooledX1ByShares(uint256 shares) external view returns (uint256);
+    function getSharesByPooledX1(uint256 x1Amount) external view returns (uint256);
 }
 
 contract MiniValidatorsTest is Deployer {

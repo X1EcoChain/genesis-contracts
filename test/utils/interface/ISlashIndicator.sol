@@ -44,7 +44,7 @@ interface SlashIndicator {
     function TIMELOCK_ADDR() external view returns (address);
     function VALIDATOR_CONTRACT_ADDR() external view returns (address);
     function alreadyInit() external view returns (bool);
-    function bscChainID() external view returns (uint16);
+    function x1ecoChainId() external view returns (uint16);
     function clean() external;
     function downtimeSlash(address validator, uint256 count, bool shouldRevert) external;
     function enableMaliciousVoteSlash() external view returns (bool);

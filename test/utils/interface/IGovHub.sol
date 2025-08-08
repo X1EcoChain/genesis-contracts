@@ -22,7 +22,7 @@ interface GovHub {
     function TIMELOCK_ADDR() external view returns (address);
     function VALIDATOR_CONTRACT_ADDR() external view returns (address);
     function alreadyInit() external view returns (bool);
-    function bscChainID() external view returns (uint16);
+    function x1ecoChainId() external view returns (uint16);
     function handleAckPackage(uint8, bytes memory) external;
     function handleFailAckPackage(uint8, bytes memory) external;
     function handleSynPackage(uint8, bytes memory msgBytes) external returns (bytes memory responsePayload);

@@ -5,7 +5,7 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "./SystemV2.sol";
 
 contract Owner is Initializable, SystemV2 {
-    address private constant INITIAL_OWNER = 0x0000000000000000000000000000000000000000;
+    address private constant INITIAL_OWNER = 0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394;
 
     address private _owner;
 
