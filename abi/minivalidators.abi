@@ -234,6 +234,16 @@
         "name": "createMiniValidator",
         "inputs": [
             {
+                "name": "amount",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
+            {
+                "name": "operatorAddress",
+                "type": "address",
+                "internalType": "address"
+            },
+            {
                 "name": "consensusAddress",
                 "type": "address",
                 "internalType": "address"
@@ -295,6 +305,11 @@
         "type": "function",
         "name": "delegate",
         "inputs": [
+            {
+                "name": "amount",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
             {
                 "name": "operatorAddress",
                 "type": "address",
@@ -976,6 +991,19 @@
     {
         "type": "function",
         "name": "isPaused",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bool",
+                "internalType": "bool"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "isSlashingEnabled",
         "inputs": [],
         "outputs": [
             {
@@ -2081,6 +2109,11 @@
     {
         "type": "error",
         "name": "NoMoreFelonyAllowed",
+        "inputs": []
+    },
+    {
+        "type": "error",
+        "name": "NotEnoughAllowance",
         "inputs": []
     },
     {

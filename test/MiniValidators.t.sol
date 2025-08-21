@@ -44,16 +44,16 @@ contract MiniValidatorsTest is Deployer {
         });
 
         vm.expectRevert(MiniValidators.DuplicateConsensusAddress.selector);
-        miniValidators.createMiniValidator{ value: delegation + toLock }(
-            consensusAddress, commission, description
+        miniValidators.createMiniValidator(
+            delegation + toLock, operatorAddress, consensusAddress, commission, description
         );
 
         // create mini validator failed with duplicate moniker
         consensusAddress = address(uint160(uint256(keccak256(abi.encodePacked(operatorAddress)))));
         description = miniValidators.getMiniValidatorDescription(miniValidator);
         vm.expectRevert(MiniValidators.DuplicateMoniker.selector);
-        miniValidators.createMiniValidator{ value: delegation + toLock }(
-            consensusAddress, commission, description
+        miniValidators.createMiniValidator(
+            delegation + toLock, operatorAddress, consensusAddress, commission, description
         );
     }
 }

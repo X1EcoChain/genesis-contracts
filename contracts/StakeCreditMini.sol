@@ -9,6 +9,7 @@ import "@openzeppelin/contracts-upgradeable/utils/structs/DoubleEndedQueueUpgrad
 import "./SystemV2.sol";
 import "./interface/0.8.x/IStakeHub.sol";
 import "./interface/0.8.x/IMiniValidators.sol";
+import "./interface/0.8.x/IDEX20.sol";
 
 contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC20Upgradeable {
     using CountersUpgradeable for CountersUpgradeable.Counter;
@@ -83,7 +84,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
      * @param _validator validator's operator address
      * @param _moniker validator's moniker
      */
-    function initialize(address _validator, string calldata _moniker) external payable initializer onlyMiniValidator {
+    function initialize(address _validator, string calldata _moniker, uint256 amount) external initializer onlyMiniValidator {
         string memory name_ = string.concat("Stake ", _moniker, " Credit");
         string memory symbol_ = string.concat("st", _moniker);
         __ERC20_init_unchained(name_, symbol_);
@@ -91,7 +92,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
         validator = _validator;
 
-        _bootstrapInitialHolder(msg.value);
+        _bootstrapInitialHolder(amount);
     }
 
     /*----------------- external functions -----------------*/
@@ -100,10 +101,13 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
      * @return shares the amount of shares minted
      */
     function delegate(
+        uint256 amount,
         address delegator
-    ) external payable onlyMiniValidator returns (uint256 shares) {
-        if (msg.value == 0) revert ZeroAmount();
-        shares = _mintAndSync(delegator, msg.value);
+    ) external onlyMiniValidator returns (uint256 shares) {
+        if (amount == 0) revert ZeroAmount();
+        IDEX20 stakeToken = IDEX20(IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).stakeToken());
+        if (totalPooledX1 + amount != stakeToken.balanceOf(address(this))) revert TransferFailed();
+        shares = _mintAndSync(delegator, amount);
         if (shares == 0) revert ZeroShares();
     }
 
@@ -140,8 +144,8 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
         x1Amount = _burnAndSync(delegator, shares);
 
-        (bool success,) = MINI_VALIDATOR_CONTRACT_ADDR.call{ value: x1Amount }("");
-        if (!success) revert TransferFailed();
+        IDEX20 stakeToken = IDEX20(IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).stakeToken());
+        stakeToken.transfer(MINI_VALIDATOR_CONTRACT_ADDR, x1Amount);
     }
 
     /**
@@ -173,9 +177,8 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         }
         if (_totalX1Amount == 0) revert NoClaimableUnbondRequest();
 
-        uint256 _gasLimit = IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).transferGasLimit();
-        (bool success,) = delegator.call{ gas: _gasLimit, value: _totalX1Amount }("");
-        if (!success) revert TransferFailed();
+        IDEX20 stakeToken = IDEX20(IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).stakeToken());
+        stakeToken.transfer(delegator, _totalX1Amount);
 
         return _totalX1Amount;
     }
@@ -200,26 +203,6 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         _mintAndSync(validator, _commission);
 
         emit RewardReceived(_reward, _commission);
-    }
-
-    /**
-     * @dev Slash the validator. Only the `MiniValidators` contract can call this function.
-     * @param slashX1Amount the amount of X1 to be slashed
-     * @return realSlashX1Amount the real amount of X1 slashed
-     */
-    function slash(
-        uint256 slashX1Amount
-    ) external onlyMiniValidator returns (uint256) {
-        uint256 selfDelegation = balanceOf(validator);
-        uint256 slashShares = getSharesByPooledX1(slashX1Amount);
-
-        slashShares = slashShares > selfDelegation ? selfDelegation : slashShares;
-        uint256 realSlashX1Amount = _burnAndSync(validator, slashShares);
-
-        (bool success,) = SYSTEM_REWARD_ADDR.call{ value: realSlashX1Amount }("");
-        if (!success) revert TransferFailed();
-
-        return realSlashX1Amount;
     }
 
     /*----------------- view functions -----------------*/

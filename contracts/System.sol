@@ -21,6 +21,7 @@ contract System {
     // address public constant STAKE_HUB_MINI_ADDR = 0x0000000000000000000000000000000000003002;
     address public constant STAKE_CREDIT_MINI_ADDR = 0x0000000000000000000000000000000000003002;
     address public constant OWNER_ADDR = 0x0000000000000000000000000000000000003003;
+    address public constant STAKE_TOKEN_ADDR = 0x0000000000000000000000000000000000003004;
 
     modifier onlyCoinbase() {
         require(msg.sender == block.coinbase, "the message sender must be the block producer");

@@ -34,7 +34,7 @@
     }
   },
   "nonce": "0x0",
-  "timestamp": "0x6894e425",
+  "timestamp": "0x68a737ef",
   "extraData": "{{extraData}}",
   "gasLimit": "0x2625a00",
   "difficulty": "0x1",
@@ -91,6 +91,10 @@
     "0x0000000000000000000000000000000000003003": {
       "balance": "0x0",
       "code": "{{owner}}"
+    },
+    "0x0000000000000000000000000000000000003004": {
+      "balance": "0x0",
+      "code": "{{stakeToken}}"
     }
     {% for v in initHolders %},
     "{{ v.address.replace('0x', '') }}": {

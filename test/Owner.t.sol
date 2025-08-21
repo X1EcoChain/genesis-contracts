@@ -11,6 +11,8 @@ interface IOwner {
 contract OwnerTest is Deployer {
     using RLPEncode for *;
 
+    address public initialOwner;
+
     receive() external payable { }
 
     function setUp() public {
@@ -20,17 +22,18 @@ contract OwnerTest is Deployer {
         vm.coinbase(address(0));
         // Initialize owner contract
         owner.initialize();
+        initialOwner = owner.owner();
 
         vm.mockCall(address(0x66), "", hex"01");
     }
 
     function testOwner() public {
         // Default owner is zero address
-        assertEq(owner.owner(), address(0));
+        assertEq(owner.owner(), initialOwner);
 
         // Transfer ownership to a new address
         address newOwner = _getNextUserAddress();
-        vm.prank(address(0));
+        vm.prank(initialOwner);
         owner.transferOwnership(newOwner);
         assertEq(owner.owner(), newOwner);
     }

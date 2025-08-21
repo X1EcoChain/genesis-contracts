@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity ^0.8.4;
+pragma solidity ^0.8.10;
 
 interface MiniValidators {
     type SlashType is uint8;
@@ -44,6 +44,7 @@ interface MiniValidators {
     error MiniValidatorNotExisted();
     error MiniValidatorNotJailed();
     error NoMoreFelonyAllowed();
+    error NotEnoughAllowance();
     error NotPaused();
     error OnlyCoinbase();
     error OnlyOwner();
@@ -105,6 +106,7 @@ interface MiniValidators {
     function INIT_NUM_OF_ACTIVE_MINI_VALIDATORS() external view returns (uint256);
     function LOCK_AMOUNT() external view returns (uint256);
     function REDELEGATE_FEE_RATE_BASE() external view returns (uint256);
+    function VALIDATION_GRACE_BLOCKS() external view returns (uint256);
     function addToBlackList(address account) external;
     function addToMiniValidatorWhitelist(address[] memory _consensusAddrs) external;
     function agentToOperator(address) external view returns (address);
@@ -114,13 +116,17 @@ interface MiniValidators {
     function commitValidation(uint256 height, bytes32 blockHash, bytes memory signature) external;
     function consensusExpiration(address) external view returns (uint256);
     function consensusToOperator(address) external view returns (address);
-    function createMiniValidator(address consensusAddress, Commission memory commission, Description memory description)
-        external
-        payable;
-    function delegate(address operatorAddress, bool delegateVotePower) external payable;
+    function createMiniValidator(
+        uint256 amount,
+        address operatorAddress,
+        address consensusAddress,
+        Commission memory commission,
+        Description memory description
+    ) external payable;
+    function delegate(uint256 amount, address operatorAddress, bool delegateVotePower) external payable;
     function depositReward(uint256 height) external payable;
     function downtimeJailTime() external view returns (uint256);
-    function downtimeSlash(address consensusAddress) external;
+    function downtimeSlash(address miniValidator) external;
     function downtimeSlashAmount() external view returns (uint256);
     function editCommissionRate(uint64 commissionRate) external;
     function editConsensusAddress(address newConsensusAddress) external;
@@ -130,6 +136,11 @@ interface MiniValidators {
     function felonyJailTime() external view returns (uint256);
     function felonySlashAmount() external view returns (uint256);
     function getActiveMiniValidators() external view returns (address[] memory, bytes[] memory);
+    function getBackupValidatorsList()
+        external
+        view
+        returns (address[] memory consensusAddrs, bytes[] memory voteAddrs);
+    function getCurrentMiniValidatorSet() external view returns (address[] memory, address[] memory);
     function getLivingMiniValidators() external view returns (address[] memory, bytes[] memory);
     function getMiniValidatorAgent(address operatorAddress) external view returns (address);
     function getMiniValidatorBasicInfo(address operatorAddress)
@@ -167,8 +178,11 @@ interface MiniValidators {
     function getSkippedValidations(uint256 from, uint256 to) external view returns (uint256[] memory);
     function getValidationMessage(uint256 height, bytes32 blockHash) external pure returns (bytes32);
     function initialize() external;
+    function isCurrentMiniValidator(address operatorAddress) external view returns (bool);
     function isDelegationEnabled() external view returns (bool);
     function isPaused() external view returns (bool);
+    function isSlashingEnabled() external view returns (bool);
+    function lastSetUpdateHeight() external view returns (uint256);
     function lastValidationHeight() external view returns (uint256);
     function maxElectedMiniValidators() external view returns (uint256);
     function maxFelonyBetweenBreatheBlock() external view returns (uint256);

@@ -11,8 +11,9 @@ import "./extension/Protectable.sol";
 import "./interface/0.8.x/IValidatorSet.sol";
 import "./interface/0.8.x/IGovToken.sol";
 import "./interface/0.8.x/IStakeHub.sol";
-import "./interface/0.8.x/IStakeCredit.sol";
+import "./interface/0.8.x/IStakeCreditMini.sol";
 import "./interface/0.8.x/ISlashIndicator.sol";
+import "./interface/0.8.x/IDEX20.sol";
 import "./lib/0.8.x/Utils.sol";
 
 contract MiniValidators is SystemV2, Initializable, Protectable {
@@ -102,6 +103,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     error InvalidSignature();
     // @notice signature: 0x4e47846c
     error InvalidBlockNumber();
+    // @notice signature: 0x4fd3af07
+    error NotEnoughAllowance();
 
     /*----------------- storage -----------------*/
     uint8 private _receiveFundStatus;
@@ -436,17 +439,20 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     /**
+     * @param amount the amount of stake token to be locked
+     * @param operatorAddress the operator address of the mini validator
      * @param consensusAddress the consensus address of the mini validator
      * @param commission the commission of the mini validator
      * @param description the description of the mini validator
      */
     function createMiniValidator(
+        uint256 amount,
+        address operatorAddress,
         address consensusAddress,
         Commission calldata commission,
         Description calldata description
     ) external payable whenNotPaused notInBlackList {
         // basic check
-        address operatorAddress = msg.sender;
         if (_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorExisted();
         if (agentToOperator[operatorAddress] != address(0)) revert InvalidMiniValidator();
 
@@ -456,7 +462,11 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         bytes32 monikerHash = keccak256(abi.encodePacked(description.moniker));
         if (_monikerSet[monikerHash]) revert DuplicateMoniker();
 
-        uint256 delegation = msg.value - LOCK_AMOUNT; // create validator need to lock 1 X1
+        if (IDEX20(STAKE_TOKEN_ADDR).allowance(msg.sender, address(this)) < amount) {
+            revert NotEnoughAllowance();
+        }
+
+        uint256 delegation = amount - LOCK_AMOUNT; // create validator need to lock 1 X1
         if (delegation < minSelfDelegationX1) revert SelfDelegationNotEnough();
 
         if (consensusAddress == address(0)) revert InvalidConsensusAddress();
@@ -467,7 +477,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         if (!_checkMoniker(description.moniker)) revert InvalidMoniker();
 
         // deploy stake credit proxy contract
-        address creditContract = _deployStakeCredit(operatorAddress, description.moniker);
+        address creditContract = _deployStakeCredit(operatorAddress, description.moniker, amount);
 
         _miniValidatorSet.add(operatorAddress);
         _monikerSet[monikerHash] = true;
@@ -480,6 +490,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         valInfo.commission = commission;
         valInfo.updateTime = block.timestamp;
         consensusToOperator[consensusAddress] = operatorAddress;
+
+        // transfer stake tokens to the stake credit contract
+        IDEX20(STAKE_TOKEN_ADDR).transferFrom(msg.sender, creditContract, amount);
 
         emit MiniValidatorCreated(consensusAddress, operatorAddress, creditContract);
         emit Delegated(operatorAddress, operatorAddress, delegation, delegation);
@@ -586,7 +599,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
         if (!valInfo.jailed) revert MiniValidatorNotJailed();
 
-        if (IStakeCredit(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
+        if (IStakeCreditMini(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
             revert SelfDelegationNotEnough();
         }
         if (valInfo.jailUntil > block.timestamp) revert JailTimeNotExpired();
@@ -597,22 +610,24 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     /**
+     * @param amount the amount of stake token to be delegated
      * @param operatorAddress the operator address of the mini validator to be delegated to
      * @param delegateVotePower whether to delegate vote power to the mini validator
      */
     function delegate(
+        uint256 amount,
         address operatorAddress,
         bool delegateVotePower
     ) external payable whenNotPaused notInBlackList miniValidatorExist(operatorAddress) {
-        uint256 x1Amount = msg.value;
-        if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
+        if (amount < minDelegationX1Change) revert DelegationAmountTooSmall();
 
         address delegator = msg.sender;
         MiniValidator memory valInfo = _miniValidators[operatorAddress];
         if ((!isDelegationEnabled || valInfo.jailed) && delegator != operatorAddress) revert OnlySelfDelegation();
 
-        uint256 shares = IStakeCredit(valInfo.creditContract).delegate{ value: x1Amount }(delegator);
-        emit Delegated(operatorAddress, delegator, shares, x1Amount);
+        // IDEX20(STAKE_TOKEN_ADDR).transferFrom(delegator, valInfo.creditContract, amount);
+        uint256 shares = IStakeCreditMini(valInfo.creditContract).delegate(amount, delegator);
+        emit Delegated(operatorAddress, delegator, shares, amount);
 
         // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, delegator);
         // if (delegateVotePower) {
@@ -634,7 +649,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         address delegator = msg.sender;
         MiniValidator memory valInfo = _miniValidators[operatorAddress];
 
-        uint256 x1Amount = IStakeCredit(valInfo.creditContract).undelegate(delegator, shares);
+        uint256 x1Amount = IStakeCreditMini(valInfo.creditContract).undelegate(delegator, shares);
         emit Undelegated(operatorAddress, delegator, shares, x1Amount);
 
         if (delegator == operatorAddress) {
@@ -671,22 +686,19 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         MiniValidator memory dstValInfo = _miniValidators[dstMiniValidator];
         if ((!isDelegationEnabled || dstValInfo.jailed) && delegator != dstMiniValidator) revert OnlySelfDelegation();
 
-        uint256 x1Amount = IStakeCredit(srcValInfo.creditContract).unbond(delegator, shares);
+        uint256 x1Amount = IStakeCreditMini(srcValInfo.creditContract).unbond(delegator, shares);
         if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
         // check if the srcValidator has enough self delegation
         if (
             delegator == srcMiniValidator
-                && IStakeCredit(srcValInfo.creditContract).getPooledX1(srcMiniValidator) < minSelfDelegationX1
+                && IStakeCreditMini(srcValInfo.creditContract).getPooledX1(srcMiniValidator) < minSelfDelegationX1
         ) {
             revert SelfDelegationNotEnough();
         }
 
-        uint256 feeCharge = x1Amount * redelegateFeeRate / REDELEGATE_FEE_RATE_BASE;
-        (bool success,) = dstValInfo.creditContract.call{ value: feeCharge }("");
-        if (!success) revert TransferFailed();
+        IDEX20(STAKE_TOKEN_ADDR).transferFrom(delegator, dstValInfo.creditContract, x1Amount);
 
-        x1Amount -= feeCharge;
-        uint256 newShares = IStakeCredit(dstValInfo.creditContract).delegate{ value: x1Amount }(delegator);
+        uint256 newShares = IStakeCreditMini(dstValInfo.creditContract).delegate(x1Amount, delegator);
         emit Redelegated(srcMiniValidator, dstMiniValidator, delegator, shares, newShares, x1Amount);
 
         address[] memory stakeCredits = new address[](2);
@@ -934,7 +946,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             return;
         }
 
-        IStakeCredit(valInfo.creditContract).distributeReward{ value: validation.reward }(valInfo.commission.rate);
+        IStakeCreditMini(valInfo.creditContract).distributeReward{ value: validation.reward }(valInfo.commission.rate);
         emit RewardDistributed(operatorAddress, validation.reward);
 
         // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
@@ -950,7 +962,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         MiniValidator storage valInfo = _miniValidators[miniValidator];
 
         // slashing is disabled
-        // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(downtimeSlashAmount);
         uint256 jailUntil = block.timestamp + downtimeJailTime;
         _jailMiniValidator(valInfo, jailUntil);
 
@@ -968,7 +979,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
         // slash
         uint256 jailUntil = block.timestamp + misdemeanorJailTime;
-        // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(misdemeanorSlashAmount);
         _jailMiniValidator(valInfo, jailUntil);
 
         emit MiniValidatorSlashed(miniValidator, jailUntil, 0, SlashType.Misdemeanor);
@@ -990,7 +1000,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         // slash
         (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(miniValidator, SlashType.Felony);
         if (!canSlash) revert AlreadySlashed();
-        // uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(felonySlashAmount);
         _jailMiniValidator(valInfo, jailUntil);
 
         emit MiniValidatorSlashed(miniValidator, jailUntil, 0, SlashType.Felony);
@@ -1116,7 +1125,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      */
     function getMiniValidatorRewardRecord(address operatorAddress, uint256 index) external view returns (uint256) {
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted();
-        return IStakeCredit(_miniValidators[operatorAddress].creditContract).rewardRecord(index);
+        return IStakeCreditMini(_miniValidators[operatorAddress].creditContract).rewardRecord(index);
     }
 
     /**
@@ -1127,7 +1136,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      */
     function getMiniValidatorTotalPooledX1Record(address operatorAddress, uint256 index) external view returns (uint256) {
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted();
-        return IStakeCredit(_miniValidators[operatorAddress].creditContract).totalPooledX1Record(index);
+        return IStakeCreditMini(_miniValidators[operatorAddress].creditContract).totalPooledX1Record(index);
     }
 
     /**
@@ -1303,7 +1312,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             address operatorAddress = _miniValidatorSet.at(offset + i);
             MiniValidator memory valInfo = _miniValidators[operatorAddress];
             consensusAddrs[i] = valInfo.consensusAddress;
-            votingPowers[i] = valInfo.jailed ? 0 : IStakeCredit(valInfo.creditContract).totalPooledX1();
+            votingPowers[i] = valInfo.jailed ? 0 : IStakeCreditMini(valInfo.creditContract).totalPooledX1();
             voteAddrs[i] = valInfo.voteAddress;
         }
     }
@@ -1431,9 +1440,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         return true;
     }
 
-    function _deployStakeCredit(address operatorAddress, string memory moniker) internal returns (address) {
+    function _deployStakeCredit(address operatorAddress, string memory moniker, uint256 amount) internal returns (address) {
         address creditProxy = address(new TransparentUpgradeableProxy(STAKE_CREDIT_MINI_ADDR, DEAD_ADDRESS, ""));
-        IStakeCredit(creditProxy).initialize{ value: msg.value }(operatorAddress, moniker);
+        IStakeCreditMini(creditProxy).initialize(operatorAddress, moniker, amount);
         emit StakeCreditInitialized(operatorAddress, creditProxy);
 
         return creditProxy;
@@ -1446,7 +1455,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         if (valInfo.jailed) {
             return;
         }
-        if (IStakeCredit(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
+        if (IStakeCreditMini(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
             _jailMiniValidator(valInfo, block.timestamp + downtimeJailTime);
             _felony(valInfo.consensusAddress);
         }
@@ -1487,8 +1496,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     function _claim(address operatorAddress, uint256 requestNumber) internal miniValidatorExist(operatorAddress) {
-        uint256 x1Amount = IStakeCredit(_miniValidators[operatorAddress].creditContract).claim(msg.sender, requestNumber);
-        emit Claimed(operatorAddress, msg.sender, x1Amount);
+        uint256 stakeAmount = IStakeCreditMini(_miniValidators[operatorAddress].creditContract).claim(msg.sender, requestNumber);
+        emit Claimed(operatorAddress, msg.sender, stakeAmount);
     }
 
     function _dex410MsgSender() internal view returns (address) {

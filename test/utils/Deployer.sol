@@ -13,6 +13,7 @@ import "./interface/IGovToken.sol";
 import "./interface/ITimelock.sol";
 import "./interface/IMiniValidators.sol";
 import "./interface/IOwner.sol";
+import "./interface/IStakeToken.sol";
 import "./RLPEncode.sol";
 import "./RLPDecode.sol";
 
@@ -32,6 +33,7 @@ contract Deployer is Test {
     address payable public constant MINI_VALIDATORS_ADDR = payable(0x0000000000000000000000000000000000003001);
     address payable public constant STAKE_CREDIT_MINI_ADDR = payable(0x0000000000000000000000000000000000003002);
     address payable public constant OWNER_ADDR = payable(0x0000000000000000000000000000000000003003);
+    address payable public constant STAKE_TOKEN_ADDR = payable(0x0000000000000000000000000000000000003004);
 
     ValidatorSet public validatorSet;
     SlashIndicator public slashIndicator;
@@ -45,6 +47,7 @@ contract Deployer is Test {
     MiniValidators public miniValidators;
     StakeCredit public stakeCreditMini;
     Owner public owner;
+    StakeToken public stakeToken;
 
     address payable public relayer;
 
@@ -56,6 +59,9 @@ contract Deployer is Test {
         // please use the following command to run the test on mainnet fork instead: forge test --rpc-url ${fork_url}
         // vm.createSelectFork("x1eco");
         assertEq(block.chainid, 31337);
+
+        relayer = payable(0xb005741528b86F5952469d80A8614591E3c5B632); // whitelabel relayer on mainnet
+        vm.label(relayer, "relayer");
 
         // setup system contracts
         validatorSet = ValidatorSet(VALIDATOR_CONTRACT_ADDR);
@@ -82,6 +88,8 @@ contract Deployer is Test {
         vm.label(address(stakeCreditMini), "StakeCreditMini");
         owner = Owner(OWNER_ADDR);
         vm.label(address(owner), "Owner");
+        stakeToken = StakeToken(STAKE_TOKEN_ADDR);
+        vm.label(STAKE_TOKEN_ADDR, "StakeToken");
 
         // set the latest code
         bytes memory deployedCode = vm.getDeployedCode("ValidatorSet.sol:ValidatorSet");
@@ -108,12 +116,12 @@ contract Deployer is Test {
         vm.etch(STAKE_CREDIT_MINI_ADDR, deployedCode);
         deployedCode = vm.getDeployedCode("Owner.sol:Owner");
         vm.etch(OWNER_ADDR, deployedCode);
+        deployedCode = vm.getDeployedCode("StakeToken.sol:StakeToken");
+        vm.etch(STAKE_TOKEN_ADDR, deployedCode);
 
         validatorSet.init();
         slashIndicator.init();
-
-        relayer = payable(0xb005741528b86F5952469d80A8614591E3c5B632); // whitelabel relayer on mainnet
-        vm.label(relayer, "relayer");
+        stakeToken.initialize();
     }
 
     function _getNextUserAddress() internal returns (address payable) {
@@ -205,9 +213,11 @@ contract Deployer is Test {
         });
         consensusAddress = address(uint160(uint256(keccak256(abi.encodePacked(operatorAddress)))));
 
-        vm.prank(operatorAddress);
-        miniValidators.createMiniValidator{ value: delegation + toLock }(
-            consensusAddress, commission, description
+        vm.prank(relayer);
+        stakeToken.approve(address(miniValidators), delegation + toLock);
+        vm.prank(relayer);
+        miniValidators.createMiniValidator(
+            delegation + toLock, operatorAddress, consensusAddress, commission, description
         );
 
         credit = miniValidators.getMiniValidatorCreditContract(operatorAddress);
