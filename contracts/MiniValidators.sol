@@ -127,6 +127,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     uint256 public downtimeJailTime;
     uint256 public felonyJailTime;
     uint256 public misdemeanorJailTime;
+    bool public isSlashingEnabled;
 
     // active mini validators operator address set
     address[] private _activeMiniValidators;
@@ -295,6 +296,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         felonyJailTime = 1 days;
         misdemeanorJailTime = 1 hours;
         maxFelonyBetweenBreatheBlock = 2;
+        isSlashingEnabled = false;
 
         // numOfMiniValidators = 0;
         maxNumOfMiniValidators = 512;
@@ -364,9 +366,13 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
                 if (prevMinival == minival.operatorAddress || i < 250) {
                     continue;
                 }
-                try ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(prevMinival) {
-                    emit MiniValidatorSkipped(prevMinival, true);
-                } catch {
+                if (isSlashingEnabled) {
+                    try ISlashIndicator(SLASH_CONTRACT_ADDR).slashMiniValidator(prevMinival) {
+                        emit MiniValidatorSkipped(prevMinival, true);
+                    } catch {
+                        emit MiniValidatorSkipped(prevMinival, false);
+                    }
+                } else {
                     emit MiniValidatorSkipped(prevMinival, false);
                 }
             }
@@ -1036,6 +1042,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         } else if (key.compareStrings("isDelegationEnabled")) {
             if (value.length != 32) revert InvalidValue(key, value);
             isDelegationEnabled = value.bytesToBool(32);
+        } else if (key.compareStrings("isSlashingEnabled")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            isSlashingEnabled = value.bytesToBool(32);
         } else if (key.compareStrings("downtimeSlashAmount")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newDowntimeSlashAmount = value.bytesToUint256(32);
