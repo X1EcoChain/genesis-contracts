@@ -105,8 +105,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         address delegator
     ) external onlyMiniValidator returns (uint256 shares) {
         if (amount == 0) revert ZeroAmount();
-        IDEX20 stakeToken = IDEX20(IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).stakeToken());
-        if (totalPooledX1 + amount != stakeToken.balanceOf(address(this))) revert TransferFailed();
+        if (totalPooledX1 + amount != IDEX20(STAKE_TOKEN_ADDR).balanceOf(address(this))) revert TransferFailed();
         shares = _mintAndSync(delegator, amount);
         if (shares == 0) revert ZeroShares();
     }
@@ -144,8 +143,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
         x1Amount = _burnAndSync(delegator, shares);
 
-        IDEX20 stakeToken = IDEX20(IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).stakeToken());
-        stakeToken.transfer(MINI_VALIDATOR_CONTRACT_ADDR, x1Amount);
+        IDEX20(STAKE_TOKEN_ADDR).transfer(MINI_VALIDATOR_CONTRACT_ADDR, x1Amount);
     }
 
     /**
@@ -177,8 +175,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         }
         if (_totalX1Amount == 0) revert NoClaimableUnbondRequest();
 
-        IDEX20 stakeToken = IDEX20(IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).stakeToken());
-        stakeToken.transfer(delegator, _totalX1Amount);
+        IDEX20(STAKE_TOKEN_ADDR).transfer(delegator, _totalX1Amount);
 
         return _totalX1Amount;
     }

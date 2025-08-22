@@ -625,14 +625,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         MiniValidator memory valInfo = _miniValidators[operatorAddress];
         if ((!isDelegationEnabled || valInfo.jailed) && delegator != operatorAddress) revert OnlySelfDelegation();
 
-        // IDEX20(STAKE_TOKEN_ADDR).transferFrom(delegator, valInfo.creditContract, amount);
+        IDEX20(STAKE_TOKEN_ADDR).transferFrom(delegator, valInfo.creditContract, amount);
         uint256 shares = IStakeCreditMini(valInfo.creditContract).delegate(amount, delegator);
         emit Delegated(operatorAddress, delegator, shares, amount);
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, delegator);
-        // if (delegateVotePower) {
-        //     IGovToken(GOV_TOKEN_ADDR).delegateVote(delegator, operatorAddress);
-        // }
     }
 
     /**

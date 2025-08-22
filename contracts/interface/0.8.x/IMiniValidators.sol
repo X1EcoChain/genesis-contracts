@@ -6,5 +6,4 @@ interface IMiniValidators {
     function transferGasLimit() external view returns (uint256);
     function LOCK_AMOUNT() external view returns (uint256);
     function DEAD_ADDRESS() external view returns (address);
-    function stakeToken() external view returns (address);
 }

@@ -121,7 +121,7 @@ contract Deployer is Test {
 
         validatorSet.init();
         slashIndicator.init();
-        stakeToken.initialize();
+        deal(STAKE_TOKEN_ADDR, relayer, 1000000000000000000000000000);
     }
 
     function _getNextUserAddress() internal returns (address payable) {
