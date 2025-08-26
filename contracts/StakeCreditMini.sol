@@ -22,7 +22,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
     // @notice signature: 0x2fe8dae9
     error ZeroTotalShares();
     // @notice signature: 0xf6ed9ce0
-    error ZeroTotalPooledX1();
+    error ZeroTotalPooledToken();
     // @notice signature: 0x8cd22d19
     error TransferNotAllowed();
     // @notice signature: 0x20287471
@@ -46,7 +46,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
     /*----------------- storage -----------------*/
     address public validator; // validator's operator address
-    uint256 public totalPooledX1; // total reward plus total X1 staked in the pool
+    uint256 public totalPooledToken; // total reward plus total Token staked in the pool
 
     // hash of the unbond request => unbond request
     mapping(bytes32 => UnbondRequest) private _unbondRequests;
@@ -57,26 +57,26 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
     // day index => receivedReward
     mapping(uint256 => uint256) public rewardRecord;
-    // day index => totalPooledX1
-    mapping(uint256 => uint256) public totalPooledX1Record;
+    // day index => totalPooledToken
+    mapping(uint256 => uint256) public totalPooledTokenRecord;
 
     /*----------------- structs and events -----------------*/
     struct UnbondRequest {
         uint256 shares;
-        uint256 x1Amount;
+        uint256 tokenAmount;
         uint256 unlockTime;
     }
 
     event RewardReceived(uint256 rewardToAll, uint256 commission);
 
     /**
-     * @notice only accept X1 from `StakeHub`
+     * @notice only accept Token from `StakeHub`
      */
     receive() external payable onlyMiniValidator {
         uint256 index = block.timestamp / IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
-        totalPooledX1Record[index] = totalPooledX1;
+        totalPooledTokenRecord[index] = totalPooledToken;
         rewardRecord[index] += msg.value;
-        totalPooledX1 += msg.value;
+        totalPooledToken += msg.value;
     }
 
     /*----------------- init -----------------*/
@@ -105,7 +105,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         address delegator
     ) external onlyMiniValidator returns (uint256 shares) {
         if (amount == 0) revert ZeroAmount();
-        if (totalPooledX1 + amount != IDEX20(STAKE_TOKEN_ADDR).balanceOf(address(this))) revert TransferFailed();
+        if (totalPooledToken + amount != IDEX20(STAKE_TOKEN_ADDR).balanceOf(address(this))) revert TransferFailed();
         shares = _mintAndSync(delegator, amount);
         if (shares == 0) revert ZeroShares();
     }
@@ -113,16 +113,16 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
     /**
      * @param delegator the address of the delegator
      * @param shares the amount of shares to be undelegated
-     * @return x1Amount the amount of X1 to be unlocked
+     * @return tokenAmount the amount of Token to be unlocked
      */
-    function undelegate(address delegator, uint256 shares) external onlyMiniValidator returns (uint256 x1Amount) {
+    function undelegate(address delegator, uint256 shares) external onlyMiniValidator returns (uint256 tokenAmount) {
         if (shares == 0) revert ZeroShares();
         if (shares > balanceOf(delegator)) revert InsufficientBalance();
 
         // add to the queue
-        x1Amount = _burnAndSync(delegator, shares);
+        tokenAmount = _burnAndSync(delegator, shares);
         uint256 unlockTime = block.timestamp + IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).unbondPeriod();
-        UnbondRequest memory request = UnbondRequest({ shares: shares, x1Amount: x1Amount, unlockTime: unlockTime });
+        UnbondRequest memory request = UnbondRequest({ shares: shares, tokenAmount: tokenAmount, unlockTime: unlockTime });
         bytes32 hash = keccak256(abi.encodePacked(delegator, _useSequence(delegator)));
         // the hash should not exist in the queue
         // this will not happen in normal cases
@@ -135,21 +135,21 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
      * @dev Unbond immediately without adding to the queue. Only for redelegate process.
      * @param delegator the address of the delegator
      * @param shares the amount of shares to be undelegated
-     * @return x1Amount the amount of X1 unlocked
+     * @return tokenAmount the amount of Token unlocked
      */
-    function unbond(address delegator, uint256 shares) external onlyMiniValidator returns (uint256 x1Amount) {
+    function unbond(address delegator, uint256 shares) external onlyMiniValidator returns (uint256 tokenAmount) {
         if (shares == 0) revert ZeroShares();
         if (shares > balanceOf(delegator)) revert InsufficientBalance();
 
-        x1Amount = _burnAndSync(delegator, shares);
+        tokenAmount = _burnAndSync(delegator, shares);
 
-        IDEX20(STAKE_TOKEN_ADDR).transfer(MINI_VALIDATOR_CONTRACT_ADDR, x1Amount);
+        IDEX20(STAKE_TOKEN_ADDR).transfer(MINI_VALIDATOR_CONTRACT_ADDR, tokenAmount);
     }
 
     /**
      * @param delegator the address of the delegator
      * @param number the number of unbond requests to be claimed. 0 means claim all
-     * @return _totalX1Amount the total amount of X1 claimed
+     * @return _totalTokenAmount the total amount of Token claimed
      */
     function claim(address payable delegator, uint256 number) external onlyMiniValidator nonReentrant returns (uint256) {
         // number == 0 means claim all
@@ -159,7 +159,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
             ? _unbondRequestsQueue[delegator].length()
             : number;
 
-        uint256 _totalX1Amount;
+        uint256 _totalTokenAmount;
         while (number != 0) {
             bytes32 hash = _unbondRequestsQueue[delegator].front();
             UnbondRequest memory request = _unbondRequests[hash];
@@ -170,14 +170,14 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
             // remove from the queue
             _unbondRequestsQueue[delegator].popFront();
 
-            _totalX1Amount += request.x1Amount;
+            _totalTokenAmount += request.tokenAmount;
             --number;
         }
-        if (_totalX1Amount == 0) revert NoClaimableUnbondRequest();
+        if (_totalTokenAmount == 0) revert NoClaimableUnbondRequest();
 
-        IDEX20(STAKE_TOKEN_ADDR).transfer(delegator, _totalX1Amount);
+        IDEX20(STAKE_TOKEN_ADDR).transfer(delegator, _totalTokenAmount);
 
-        return _totalX1Amount;
+        return _totalTokenAmount;
     }
 
     /**
@@ -187,14 +187,14 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
     function distributeReward(
         uint64 commissionRate
     ) external payable onlyMiniValidator {
-        uint256 x1Amount = msg.value;
-        uint256 _commission = (x1Amount * uint256(commissionRate)) / COMMISSION_RATE_BASE;
-        uint256 _reward = x1Amount - _commission;
+        uint256 tokenAmount = msg.value;
+        uint256 _commission = (tokenAmount * uint256(commissionRate)) / COMMISSION_RATE_BASE;
+        uint256 _reward = tokenAmount - _commission;
 
         uint256 index = block.timestamp / IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
-        totalPooledX1Record[index] = totalPooledX1;
+        totalPooledTokenRecord[index] = totalPooledToken;
         rewardRecord[index] += _reward;
-        totalPooledX1 += _reward;
+        totalPooledToken += _reward;
 
         // mint commission to the validator
         _mintAndSync(validator, _commission);
@@ -204,23 +204,23 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
     /*----------------- view functions -----------------*/
     /**
-     * @return the amount of shares that corresponds to `_x1Amount` protocol-controlled X1.
+     * @return the amount of shares that corresponds to `_tokenAmount` protocol-controlled Token.
      */
-    function getSharesByPooledX1(
-        uint256 x1Amount
+    function getSharesByPooledToken(
+        uint256 tokenAmount
     ) public view returns (uint256) {
-        if (totalPooledX1 == 0) revert ZeroTotalPooledX1();
-        return (x1Amount * totalSupply()) / totalPooledX1;
+        if (totalPooledToken == 0) revert ZeroTotalPooledToken();
+        return (tokenAmount * totalSupply()) / totalPooledToken;
     }
 
     /**
-     * @return the amount of X1 that corresponds to `_sharesAmount` token shares.
+     * @return the amount of Token that corresponds to `_sharesAmount` token shares.
      */
-    function getPooledX1ByShares(
+    function getPooledTokenByShares(
         uint256 shares
     ) public view returns (uint256) {
         if (totalSupply() == 0) revert ZeroTotalShares();
-        return (shares * totalPooledX1) / totalSupply();
+        return (shares * totalPooledToken) / totalSupply();
     }
 
     /**
@@ -261,9 +261,9 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
     }
 
     /**
-     * @return the sum of first `number` requests' X1 locked in delegator's unbond queue.
+     * @return the sum of first `number` requests' Token locked in delegator's unbond queue.
      */
-    function lockedX1s(address delegator, uint256 number) public view returns (uint256) {
+    function lockedTokens(address delegator, uint256 number) public view returns (uint256) {
         // number == 0 means all
         // number should not exceed the length of the queue
         if (_unbondRequestsQueue[delegator].length() == 0) {
@@ -273,13 +273,13 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
             ? _unbondRequestsQueue[delegator].length()
             : number;
 
-        uint256 _totalX1Amount;
+        uint256 _totalTokenAmount;
         for (uint256 i; i < number; ++i) {
             bytes32 hash = _unbondRequestsQueue[delegator].at(i);
             UnbondRequest memory request = _unbondRequests[hash];
-            _totalX1Amount += request.x1Amount;
+            _totalTokenAmount += request.tokenAmount;
         }
-        return _totalX1Amount;
+        return _totalTokenAmount;
     }
 
     /**
@@ -292,12 +292,12 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
     }
 
     /**
-     * @return the total amount of X1 staked and reward of the delegator.
+     * @return the total amount of Token staked and reward of the delegator.
      */
-    function getPooledX1(
+    function getPooledToken(
         address account
     ) public view returns (uint256) {
-        return getPooledX1ByShares(balanceOf(account));
+        return getPooledTokenByShares(balanceOf(account));
     }
 
     /*----------------- internal functions -----------------*/
@@ -309,26 +309,26 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         if (initAmount <= toLock || validator == address(0) || totalSupply() != 0) revert WrongInitContext();
 
         // mint initial tokens to the validator and lock some of them
-        // shares is equal to the amount of X1 staked
+        // shares is equal to the amount of Token staked
         address deadAddress = IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).DEAD_ADDRESS();
         _mint(deadAddress, toLock);
         uint256 initShares = initAmount - toLock;
         _mint(validator, initShares);
 
-        totalPooledX1 = initAmount;
+        totalPooledToken = initAmount;
     }
 
-    function _mintAndSync(address account, uint256 x1Amount) internal returns (uint256 shares) {
+    function _mintAndSync(address account, uint256 tokenAmount) internal returns (uint256 shares) {
         // shares here could be zero
-        shares = getSharesByPooledX1(x1Amount);
+        shares = getSharesByPooledToken(tokenAmount);
         _mint(account, shares);
-        totalPooledX1 += x1Amount;
+        totalPooledToken += tokenAmount;
     }
 
-    function _burnAndSync(address account, uint256 shares) internal returns (uint256 x1Amount) {
-        x1Amount = getPooledX1ByShares(shares);
+    function _burnAndSync(address account, uint256 shares) internal returns (uint256 tokenAmount) {
+        tokenAmount = getPooledTokenByShares(shares);
         _burn(account, shares);
-        totalPooledX1 -= x1Amount;
+        totalPooledToken -= tokenAmount;
     }
 
     function _useSequence(

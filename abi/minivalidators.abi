@@ -794,7 +794,7 @@
     },
     {
         "type": "function",
-        "name": "getMiniValidatorTotalPooledX1Record",
+        "name": "getMiniValidatorTotalPooledTokenRecord",
         "inputs": [
             {
                 "name": "operatorAddress",
@@ -1094,7 +1094,7 @@
     },
     {
         "type": "function",
-        "name": "minDelegationX1Change",
+        "name": "minDelegationTokenChange",
         "inputs": [],
         "outputs": [
             {
@@ -1107,7 +1107,7 @@
     },
     {
         "type": "function",
-        "name": "minSelfDelegationX1",
+        "name": "minSelfDelegationToken",
         "inputs": [],
         "outputs": [
             {
@@ -1540,7 +1540,7 @@
                 "internalType": "address"
             },
             {
-                "name": "x1Amount",
+                "name": "tokenAmount",
                 "type": "uint256",
                 "indexed": false,
                 "internalType": "uint256"
@@ -1609,7 +1609,7 @@
                 "internalType": "uint256"
             },
             {
-                "name": "x1Amount",
+                "name": "tokenAmount",
                 "type": "uint256",
                 "indexed": false,
                 "internalType": "uint256"
@@ -1836,7 +1836,7 @@
                 "internalType": "uint256"
             },
             {
-                "name": "x1Amount",
+                "name": "tokenAmount",
                 "type": "uint256",
                 "indexed": false,
                 "internalType": "uint256"
@@ -1943,7 +1943,7 @@
                 "internalType": "uint256"
             },
             {
-                "name": "x1Amount",
+                "name": "tokenAmount",
                 "type": "uint256",
                 "indexed": false,
                 "internalType": "uint256"
