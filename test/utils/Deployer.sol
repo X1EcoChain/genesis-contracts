@@ -8,6 +8,7 @@ import "./interface/ISlashIndicator.sol";
 import "./interface/ISystemReward.sol";
 import "./interface/IStakeHub.sol";
 import "./interface/IStakeCredit.sol";
+import "./interface/IStakeCreditMini.sol";
 import "./interface/IGovernor.sol";
 import "./interface/IGovToken.sol";
 import "./interface/ITimelock.sol";
@@ -45,7 +46,7 @@ contract Deployer is Test {
     GovToken public govToken;
     Timelock public timelock;
     MiniValidators public miniValidators;
-    StakeCredit public stakeCreditMini;
+    StakeCreditMini public stakeCreditMini;
     Owner public owner;
     StakeToken public stakeToken;
 
@@ -84,7 +85,7 @@ contract Deployer is Test {
         vm.label(address(timelock), "Timelock");
         miniValidators = MiniValidators(MINI_VALIDATORS_ADDR);
         vm.label(address(miniValidators), "MiniValidators");
-        stakeCreditMini = StakeCredit(STAKE_CREDIT_MINI_ADDR);
+        stakeCreditMini = StakeCreditMini(STAKE_CREDIT_MINI_ADDR);
         vm.label(address(stakeCreditMini), "StakeCreditMini");
         owner = Owner(OWNER_ADDR);
         vm.label(address(owner), "Owner");
@@ -121,7 +122,7 @@ contract Deployer is Test {
 
         validatorSet.init();
         slashIndicator.init();
-        deal(STAKE_TOKEN_ADDR, relayer, 1000000000000000000000000000);
+        deal(STAKE_TOKEN_ADDR, relayer, 1000000000 ether);
     }
 
     function _getNextUserAddress() internal returns (address payable) {

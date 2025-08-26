@@ -3,7 +3,13 @@ pragma solidity ^0.8.10;
 
 interface MiniValidators {
     type SlashType is uint8;
-    type ValidationState is uint8;
+    enum ValidationState {
+        Pending,
+        Validated,
+        Disputed,
+        Cancelled,
+        Skipped
+    }
 
     struct Commission {
         uint64 rate;
@@ -95,6 +101,7 @@ interface MiniValidators {
     event Resumed();
     event RewardDistributeFailed(address indexed operatorAddress, bytes failReason);
     event RewardDistributed(address indexed operatorAddress, uint256 reward);
+    event RewardWithdrawn(address indexed operatorAddress, uint256 amount);
     event StakeCreditInitialized(address indexed operatorAddress, address indexed creditContract);
     event UnBlackListed(address indexed target);
     event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 tokenAmount);
@@ -217,4 +224,5 @@ interface MiniValidators {
         returns (bytes32 hash, address miniValidator, uint256 reward, uint256 timestamp, ValidationState state);
     function voteExpiration(bytes memory) external view returns (uint256);
     function voteToOperator(bytes memory) external view returns (address);
+    function withdrawReward() external;
 }

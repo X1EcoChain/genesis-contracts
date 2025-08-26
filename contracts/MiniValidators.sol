@@ -250,6 +250,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     );
     event RewardDistributed(address indexed operatorAddress, uint256 reward);
     event RewardDistributeFailed(address indexed operatorAddress, bytes failReason);
+    event RewardWithdrawn(address indexed operatorAddress, uint256 amount);
     event MiniValidatorSlashed(
         address indexed operatorAddress, uint256 jailUntil, uint256 slashAmount, SlashType slashType
     );
@@ -350,8 +351,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             revert WrongTurn();
         }
 
-        uint256 lookBackUntil = height <= LOOK_BACK_LENGTH ? 0 : height - LOOK_BACK_LENGTH - 1;
-        for (uint256 i = height - 1; i > lookBackUntil; --i) {
+        uint256 lookBackUntil = height <= LOOK_BACK_LENGTH + 1 ? 0 : height - LOOK_BACK_LENGTH - 1;
+        for (uint256 i = height > 0 ? height - 1 : 0; i > lookBackUntil; --i) {
             Validation storage prevValidation = validations[i];
             if (prevValidation.state == ValidationState.Validated) {
                 break;
@@ -730,6 +731,17 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     /**
+     * @dev Withdraw the X1 reward from the mini validator
+     */
+    function withdrawReward() external whenNotPaused notInBlackList miniValidatorExist(_dex410MsgSender()) {
+        address operatorAddress = _dex410MsgSender();
+        MiniValidator storage valInfo = _miniValidators[operatorAddress];
+        if (valInfo.operatorAddress != operatorAddress || valInfo.creditContract == address(0)) revert InvalidMiniValidator();
+        uint256 amount = IStakeCreditMini(valInfo.creditContract).withdrawReward();
+        emit RewardWithdrawn(operatorAddress, amount);
+    }
+
+    /**
      * @dev Sync the gov tokens of mini validators in operatorAddresses
      * @param operatorAddresses the operator addresses of the mini validators
      * @param account the account to sync gov tokens to
@@ -941,7 +953,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             return;
         }
 
-        IStakeCreditMini(valInfo.creditContract).distributeReward{ value: validation.reward }(valInfo.commission.rate);
+        IStakeCreditMini(valInfo.creditContract).distributeReward{ value: validation.reward }();
         emit RewardDistributed(operatorAddress, validation.reward);
 
         // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);

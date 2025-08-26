@@ -46,7 +46,8 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
     /*----------------- storage -----------------*/
     address public validator; // validator's operator address
-    uint256 public totalPooledToken; // total reward plus total Token staked in the pool
+    uint256 public totalPooledToken; // total Token staked in the pool
+    uint256 public totalReward; // total reward received
 
     // hash of the unbond request => unbond request
     mapping(bytes32 => UnbondRequest) private _unbondRequests;
@@ -70,13 +71,12 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
     event RewardReceived(uint256 rewardToAll, uint256 commission);
 
     /**
-     * @notice only accept Token from `StakeHub`
+     * @notice only accept X1 from `StakeHub`
      */
     receive() external payable onlyMiniValidator {
         uint256 index = block.timestamp / IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
-        totalPooledTokenRecord[index] = totalPooledToken;
+        totalReward += msg.value;
         rewardRecord[index] += msg.value;
-        totalPooledToken += msg.value;
     }
 
     /*----------------- init -----------------*/
@@ -182,24 +182,30 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
     /**
      * @dev Distribute the reward to the validator and all delegators. Only the `MiniValidators` contract can call this function.
-     * @param commissionRate the commission rate of the validator
      */
-    function distributeReward(
-        uint64 commissionRate
-    ) external payable onlyMiniValidator {
-        uint256 tokenAmount = msg.value;
-        uint256 _commission = (tokenAmount * uint256(commissionRate)) / COMMISSION_RATE_BASE;
-        uint256 _reward = tokenAmount - _commission;
+    function distributeReward() external payable onlyMiniValidator {
+        uint256 _reward = msg.value;
 
         uint256 index = block.timestamp / IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
-        totalPooledTokenRecord[index] = totalPooledToken;
         rewardRecord[index] += _reward;
-        totalPooledToken += _reward;
+        totalReward += _reward;
 
-        // mint commission to the validator
-        _mintAndSync(validator, _commission);
+        emit RewardReceived(_reward, 0);
+    }
 
-        emit RewardReceived(_reward, _commission);
+    /**
+     * @dev Withdraw the X1 reward from the credit contract
+     * @return the amount of X1 reward withdrawn
+     */
+    function withdrawReward() external onlyMiniValidator returns (uint256) {
+        uint256 amount = address(this).balance;
+        totalReward -= amount;
+
+        uint256 _gasLimit = IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).transferGasLimit();
+        (bool success,) = validator.call{ gas: _gasLimit, value: amount }("");
+        if (!success) revert TransferFailed();
+
+        return amount;
     }
 
     /*----------------- view functions -----------------*/
