@@ -1125,6 +1125,16 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     /*----------------- view functions -----------------*/
     /**
+     * @notice Get the available reward of a mini validator
+     * @param operatorAddress the operator address of the mini validator
+     * @return the available reward of the mini validator
+     */
+    function getAvailableReward(address operatorAddress) external view returns (uint256) {
+        if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted();
+        return address(_miniValidators[operatorAddress].creditContract).balance;
+    }
+
+    /**
      * @param operatorAddress the operator address of the mini validator
      * @param index the index of the day to query(timestamp / 1 days)
      *
