@@ -26,7 +26,7 @@ Tips: You can manage multi version of Node:
 ```Shell
 ## Install nvm and node
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.2/install.sh | bash
-nvm install  12.18.3 && nvm use 12.18.3
+nvm install 18.17.0 && nvm use 18.17.0
 ```
 
 ## Unit test
@@ -41,7 +41,7 @@ You can get a free archive node endpoint from https://nodereal.io/.
 
 Run forge test:
 ```shell script
-forge test
+forge test --fork-url ${archive_node_rpc}
 ```
 
 ## Flatten all system contracts
@@ -68,6 +68,12 @@ Check the `genesis.json` file, and you can get the exact compiled bytecode for d
 (`poetry run python -m scripts.generate --help ` for more details)
 
 You can refer to `generate:dev` in `package.json` for more details about how to custom params for local dev-net.
+
+## update ABI files
+
+```bash
+forge inspect {{contract}} abi > abi/{{contract}}.abi
+```
 
 ## How to update contract interface for test
 

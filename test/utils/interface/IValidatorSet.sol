@@ -31,7 +31,6 @@ interface ValidatorSet {
     function BLOCK_FEES_RATIO_SCALE() external view returns (uint256);
     function BURN_ADDRESS() external view returns (address);
     function CODE_OK() external view returns (uint32);
-    function EPOCH() external view returns (uint256);
     function GOVERNOR_ADDR() external view returns (address);
     function GOV_HUB_ADDR() external view returns (address);
     function GOV_TOKEN_ADDR() external view returns (address);
