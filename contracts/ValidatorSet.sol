@@ -544,7 +544,7 @@ contract ValidatorSet is IValidatorSet, System, IParamSubscriber {
     function getMiningValidators() external view override returns (address[] memory, bytes[] memory) {
         uint256 _maxNumOfWorkingCandidates = maxNumOfWorkingCandidates;
         uint256 _numOfCabinets = numOfCabinets > 0 ? numOfCabinets : INIT_NUM_OF_CABINETS;
-        uint256 _shuffleInterval = 1000;
+        uint256 _shuffleInterval = 400;
 
         address[] memory validators = getValidators();
         bytes[] memory voteAddrs = getVoteAddresses(validators);

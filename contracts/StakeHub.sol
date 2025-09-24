@@ -25,7 +25,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     uint256 public constant LOCK_AMOUNT = 1 ether;
     uint256 public constant REDELEGATE_FEE_RATE_BASE = 100000; // 100%
 
-    uint256 public constant BREATHE_BLOCK_INTERVAL = 1 days;
+    uint256 public constant BREATHE_BLOCK_INTERVAL = 20 minutes;
 
     uint256 public constant INIT_MAX_NUMBER_NODE_ID = 5;
 
