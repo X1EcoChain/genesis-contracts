@@ -12,8 +12,8 @@ contract StakeToken is SystemV2, Initializable, ERC20Upgradeable, ERC20PermitUpg
     string private constant NAME = "DEXNET";
     string private constant SYMBOL = "DEXNET";
 
-    uint256 private constant INITIAL_SUPPLY = 1000000000000000000000000000;
-    address private constant INITIAL_HOLDER = 0x0000000000000000000000000000000000000000;
+    uint256 private constant INITIAL_SUPPLY = 0;
+    address private constant INITIAL_HOLDER = address(0xdEaD);
 
     /*----------------- storage -----------------*/
     mapping(address => bool) public isBlackListed;
@@ -65,5 +65,9 @@ contract StakeToken is SystemV2, Initializable, ERC20Upgradeable, ERC20PermitUpg
         for (uint256 i = 0; i < accounts.length; i++) {
             isBlackListed[accounts[i]] = false;
         }
+    }
+
+    function mint(address account, uint256 value) public onlyOwner {
+        _mint(account, value);
     }
 }
