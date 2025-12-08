@@ -143,10 +143,8 @@ interface MiniValidators {
     function felonyJailTime() external view returns (uint256);
     function felonySlashAmount() external view returns (uint256);
     function getActiveMiniValidators() external view returns (address[] memory, bytes[] memory);
-    function getBackupValidatorsList()
-        external
-        view
-        returns (address[] memory consensusAddrs, bytes[] memory voteAddrs);
+    function getAvailableReward(address operatorAddress) external view returns (uint256);
+    function getBackupValidatorsList() external view returns (address[] memory consensusAddrs, bytes[] memory voteAddrs);
     function getCurrentMiniValidatorSet() external view returns (address[] memory, address[] memory);
     function getLivingMiniValidators() external view returns (address[] memory, bytes[] memory);
     function getMiniValidatorAgent(address operatorAddress) external view returns (address);
@@ -155,10 +153,7 @@ interface MiniValidators {
         view
         returns (uint256 createdTime, bool jailed, uint256 jailUntil);
     function getMiniValidatorCommission(address operatorAddress) external view returns (Commission memory);
-    function getMiniValidatorConsensusAddress(address operatorAddress)
-        external
-        view
-        returns (address consensusAddress);
+    function getMiniValidatorConsensusAddress(address operatorAddress) external view returns (address consensusAddress);
     function getMiniValidatorCreditContract(address operatorAddress) external view returns (address creditContract);
     function getMiniValidatorDescription(address operatorAddress) external view returns (Description memory);
     function getMiniValidatorElectionInfo(uint256 offset, uint256 limit)
@@ -170,6 +165,7 @@ interface MiniValidators {
             bytes[] memory voteAddrs,
             uint256 totalLength
         );
+    function getMiniValidatorLastValidationHeight(address operatorAddress) external view returns (uint256);
     function getMiniValidatorRewardRecord(address operatorAddress, uint256 index) external view returns (uint256);
     function getMiniValidatorTotalPooledTokenRecord(address operatorAddress, uint256 index)
         external
@@ -197,6 +193,7 @@ interface MiniValidators {
     function maxNumOfMiniValidators() external view returns (uint256);
     function minDelegationTokenChange() external view returns (uint256);
     function minSelfDelegationToken() external view returns (uint256);
+    function miniValidatorIndex() external view returns (uint256);
     function miniValidatorWhitelist(address) external view returns (bool);
     function misdemeanor(address miniValidator) external;
     function misdemeanorJailTime() external view returns (uint256);
@@ -216,7 +213,7 @@ interface MiniValidators {
     function undelegate(address operatorAddress, uint256 shares) external;
     function unjail(address operatorAddress) external;
     function updateAgent(address newAgent) external;
-    function updateMiniValidatorSet(address[] memory _consensusAddrs) external;
+    function updateMiniValidatorSet() external;
     function updateParam(string memory key, bytes memory value) external;
     function validations(uint256)
         external

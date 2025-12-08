@@ -789,6 +789,25 @@
     },
     {
         "type": "function",
+        "name": "getMiniValidatorLastValidationHeight",
+        "inputs": [
+            {
+                "name": "operatorAddress",
+                "type": "address",
+                "internalType": "address"
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
         "name": "getMiniValidatorRewardRecord",
         "inputs": [
             {
@@ -1139,6 +1158,19 @@
     },
     {
         "type": "function",
+        "name": "miniValidatorIndex",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
         "name": "miniValidatorWhitelist",
         "inputs": [
             {
@@ -1393,13 +1425,7 @@
     {
         "type": "function",
         "name": "updateMiniValidatorSet",
-        "inputs": [
-            {
-                "name": "_consensusAddrs",
-                "type": "address[]",
-                "internalType": "address[]"
-            }
-        ],
+        "inputs": [],
         "outputs": [],
         "stateMutability": "nonpayable"
     },

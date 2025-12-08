@@ -53,6 +53,7 @@ contract Deployer is Test {
     address payable public relayer;
 
     bytes32 internal nextUser = keccak256(abi.encodePacked("user address"));
+    uint256 internal nonce = 100;
 
     event paramChange(string key, bytes value);
 
@@ -122,6 +123,8 @@ contract Deployer is Test {
 
         validatorSet.init();
         slashIndicator.init();
+        vm.prank(block.coinbase);
+        miniValidators.initialize();
         deal(STAKE_TOKEN_ADDR, relayer, 1000000000 ether);
     }
 
@@ -203,11 +206,10 @@ contract Deployer is Test {
         returns (address operatorAddress, address consensusAddress, address credit)
     {
         uint256 toLock = miniValidators.LOCK_AMOUNT();
-
         operatorAddress = _getNextUserAddress();
         MiniValidators.Commission memory commission = MiniValidators.Commission({ rate: 10, maxRate: 100, maxChangeRate: 5 });
         MiniValidators.Description memory description = MiniValidators.Description({
-            moniker: string.concat("MT", vm.toString(uint24(uint160(operatorAddress)))),
+            moniker: string.concat("M", vm.toString(nonce++)),
             identity: vm.toString(operatorAddress),
             website: vm.toString(operatorAddress),
             details: vm.toString(operatorAddress)

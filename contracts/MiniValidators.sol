@@ -172,6 +172,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     uint256 public lastValidationHeight;
     // last active mini validator set update block height
     uint256 public lastSetUpdateHeight;
+    // last index of the mini validator set added to active set
+    uint256 public miniValidatorIndex;
 
     /*----------------- structs and events -----------------*/
     enum ValidationState {
@@ -789,26 +791,39 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     /*----------------- system functions -----------------*/
     /**
      * @dev Update mini validator set method.
+     * It takes a slice of available validators to fit the maxElectedMiniValidators limit,
+     * starting with miniValidatorIndex and length of maxElectedMiniValidators.
+     * It skips the non-whitelisted mini validators and wraps around the _miniValidatorSet.
      */
-    function updateMiniValidatorSet(
-        address[] memory _consensusAddrs
-    ) public onlyCoinbase onlyZeroGasPrice {
-        uint256 _length = _consensusAddrs.length;
+    function updateMiniValidatorSet() public onlyCoinbase onlyZeroGasPrice {
+        // delete the current active mini validator set
         delete _activeMiniValidators;
-        for (uint256 i; i < _length; ++i) {
-            address operatorAddress = consensusToOperator[_consensusAddrs[i]];
-            if (!_miniValidatorSet.contains(operatorAddress) ||
-                operatorAddress == address(0) ||
-                _miniValidators[operatorAddress].jailed) {
-                revert InvalidConsensusAddress();
-            }
-            if (!miniValidatorWhitelist[_consensusAddrs[i]]) {
+        uint256 validatorsCount = _miniValidatorSet.length();
+        uint256 startIndex = miniValidatorIndex;
+
+        uint256 skipped = 0;
+        uint256 index = 0; // remember the index to update miniValidatorIndex after
+        // loop until we have added enough minivalidators or we are out of available minivalidators
+        for (uint256 i = 0; i < validatorsCount && i - skipped < maxElectedMiniValidators; ++i) {
+            // index will start from 0 if we reach the end of _miniValidatorSet
+            index = (startIndex + i) % validatorsCount;
+            address operatorAddress = _miniValidatorSet.at(index);
+            address consensusAddress = _miniValidators[operatorAddress].consensusAddress;
+
+            if (!miniValidatorWhitelist[consensusAddress]) {
+                skipped++;
                 continue;
             }
 
             _activeMiniValidators.push(operatorAddress);
         }
 
+        // Update the index for next rotation
+        if (validatorsCount > maxElectedMiniValidators) {
+            miniValidatorIndex = index + 1;
+        } else {
+            miniValidatorIndex = 0;
+        }
         lastSetUpdateHeight = block.number;
 
         ISlashIndicator(SLASH_CONTRACT_ADDR).cleanMiniValidator();
@@ -1243,6 +1258,17 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         createdTime = valInfo.createdTime;
         jailed = valInfo.jailed;
         jailUntil = valInfo.jailUntil;
+    }
+
+    /**
+     * @param operatorAddress the operator address of the mini validator
+     *
+     * @return the last validation height of the mini validator
+     */
+    function getMiniValidatorLastValidationHeight(
+        address operatorAddress
+    ) external view miniValidatorExist(operatorAddress) returns (uint256) {
+        return _miniValidators[operatorAddress].lastValidationHeight;
     }
 
     /**
