@@ -4,7 +4,7 @@ pragma solidity ^0.8.10;
 interface StakeCreditMini {
     struct UnbondRequest {
         uint256 shares;
-        uint256 tokenAmount;
+        uint256 x1Amount;
         uint256 unlockTime;
     }
 
@@ -26,7 +26,7 @@ interface StakeCreditMini {
     error WrongInitContext();
     error ZeroAmount();
     error ZeroShares();
-    error ZeroTotalPooledToken();
+    error ZeroTotalPooledX1();
     error ZeroTotalShares();
 
     event Approval(address indexed owner, address indexed spender, uint256 value);
@@ -44,28 +44,28 @@ interface StakeCreditMini {
     function claimableUnbondRequest(address delegator) external view returns (uint256);
     function decimals() external view returns (uint8);
     function decreaseAllowance(address spender, uint256 subtractedValue) external returns (bool);
-    function delegate(uint256 amount, address delegator) external returns (uint256 shares);
-    function distributeReward(uint64 commissionRate) external payable;
-    function getPooledToken(address account) external view returns (uint256);
-    function getPooledTokenByShares(uint256 shares) external view returns (uint256);
-    function getSharesByPooledToken(uint256 tokenAmount) external view returns (uint256);
+    function delegate(address delegator) external payable returns (uint256 shares);
+    function distributeReward() external payable;
+    function getPooledX1(address account) external view returns (uint256);
+    function getPooledX1ByShares(uint256 shares) external view returns (uint256);
+    function getSharesByPooledX1(uint256 x1Amount) external view returns (uint256);
     function increaseAllowance(address spender, uint256 addedValue) external returns (bool);
-    function initialize(address _validator, string memory _moniker, uint256 amount) external;
-    function lockedTokens(address delegator, uint256 number) external view returns (uint256);
+    function initialize(address _validator, string memory _moniker) external payable;
+    function lockedX1s(address delegator, uint256 number) external view returns (uint256);
     function name() external view returns (string memory);
     function pendingUnbondRequest(address delegator) external view returns (uint256);
     function rewardRecord(uint256) external view returns (uint256);
     function symbol() external view returns (string memory);
-    function totalPooledToken() external view returns (uint256);
-    function totalPooledTokenRecord(uint256) external view returns (uint256);
+    function totalPooledX1() external view returns (uint256);
+    function totalPooledX1Record(uint256) external view returns (uint256);
     function totalReward() external view returns (uint256);
     function totalSupply() external view returns (uint256);
     function transfer(address to, uint256 amount) external returns (bool);
     function transferFrom(address from, address to, uint256 amount) external returns (bool);
-    function unbond(address delegator, uint256 shares) external returns (uint256 tokenAmount);
+    function unbond(address delegator, uint256 shares) external returns (uint256 x1Amount);
     function unbondRequest(address delegator, uint256 _index) external view returns (UnbondRequest memory);
     function unbondSequence(address delegator) external view returns (uint256);
-    function undelegate(address delegator, uint256 shares) external returns (uint256 tokenAmount);
+    function undelegate(address delegator, uint256 shares) external returns (uint256 x1Amount);
     function validator() external view returns (address);
     function withdrawReward() external returns (uint256);
 }

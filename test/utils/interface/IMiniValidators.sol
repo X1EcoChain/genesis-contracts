@@ -50,7 +50,6 @@ interface MiniValidators {
     error MiniValidatorNotExisted();
     error MiniValidatorNotJailed();
     error NoMoreFelonyAllowed();
-    error NotEnoughAllowance();
     error NotPaused();
     error OnlyCoinbase();
     error OnlyOwner();
@@ -71,10 +70,10 @@ interface MiniValidators {
     event ActiveMiniValidatorsUpdated();
     event AgentChanged(address indexed operatorAddress, address indexed oldAgent, address indexed newAgent);
     event BlackListed(address indexed target);
-    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 tokenAmount);
+    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 x1Amount);
     event CommissionRateEdited(address indexed operatorAddress, uint64 newCommissionRate);
     event ConsensusAddressEdited(address indexed operatorAddress, address indexed newConsensusAddress);
-    event Delegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 tokenAmount);
+    event Delegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
     event DescriptionEdited(address indexed operatorAddress);
     event Initialized(uint8 version);
     event MiniValidatorCreated(
@@ -96,7 +95,7 @@ interface MiniValidators {
         address indexed delegator,
         uint256 oldShares,
         uint256 newShares,
-        uint256 tokenAmount
+        uint256 x1Amount
     );
     event Resumed();
     event RewardDistributeFailed(address indexed operatorAddress, bytes failReason);
@@ -104,7 +103,7 @@ interface MiniValidators {
     event RewardWithdrawn(address indexed operatorAddress, uint256 amount);
     event StakeCreditInitialized(address indexed operatorAddress, address indexed creditContract);
     event UnBlackListed(address indexed target);
-    event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 tokenAmount);
+    event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
     event VoteAddressEdited(address indexed operatorAddress, bytes newVoteAddress);
 
     receive() external payable;
@@ -124,13 +123,12 @@ interface MiniValidators {
     function consensusExpiration(address) external view returns (uint256);
     function consensusToOperator(address) external view returns (address);
     function createMiniValidator(
-        uint256 amount,
         address operatorAddress,
         address consensusAddress,
         Commission memory commission,
         Description memory description
     ) external payable;
-    function delegate(uint256 amount, address operatorAddress, bool delegateVotePower) external payable;
+    function delegate(address operatorAddress, bool delegateVotePower) external payable;
     function depositReward(uint256 height) external payable;
     function downtimeJailTime() external view returns (uint256);
     function downtimeSlash(address miniValidator) external;
@@ -167,10 +165,7 @@ interface MiniValidators {
         );
     function getMiniValidatorLastValidationHeight(address operatorAddress) external view returns (uint256);
     function getMiniValidatorRewardRecord(address operatorAddress, uint256 index) external view returns (uint256);
-    function getMiniValidatorTotalPooledTokenRecord(address operatorAddress, uint256 index)
-        external
-        view
-        returns (uint256);
+    function getMiniValidatorTotalPooledX1Record(address operatorAddress, uint256 index) external view returns (uint256);
     function getMiniValidatorUpdateTime(address operatorAddress) external view returns (uint256);
     function getMiniValidatorVoteAddress(address operatorAddress) external view returns (bytes memory voteAddress);
     function getMiniValidators(uint256 offset, uint256 limit)
@@ -191,8 +186,8 @@ interface MiniValidators {
     function maxFelonyBetweenBreatheBlock() external view returns (uint256);
     function maxNumOfActiveMiniValidators() external view returns (uint256);
     function maxNumOfMiniValidators() external view returns (uint256);
-    function minDelegationTokenChange() external view returns (uint256);
-    function minSelfDelegationToken() external view returns (uint256);
+    function minDelegationX1Change() external view returns (uint256);
+    function minSelfDelegationX1() external view returns (uint256);
     function miniValidatorIndex() external view returns (uint256);
     function miniValidatorWhitelist(address) external view returns (bool);
     function misdemeanor(address miniValidator) external;

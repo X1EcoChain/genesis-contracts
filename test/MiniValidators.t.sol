@@ -26,7 +26,7 @@ contract MiniValidatorsTest is Deployer {
         address consensusAddress = miniValidators.getMiniValidatorConsensusAddress(miniValidator);
 
         address creditContract = miniValidators.getMiniValidatorCreditContract(miniValidator);
-        assertEq(stakeToken.balanceOf(creditContract), 2001 ether);
+        assertEq(creditContract.balance, 2001 ether);
 
         address operatorAddress = _getNextUserAddress();
         vm.startPrank(operatorAddress);
@@ -46,16 +46,16 @@ contract MiniValidatorsTest is Deployer {
         });
 
         vm.expectRevert(MiniValidators.DuplicateConsensusAddress.selector);
-        miniValidators.createMiniValidator(
-            delegation + toLock, operatorAddress, consensusAddress, commission, description
+        miniValidators.createMiniValidator{ value: delegation + toLock }(
+            operatorAddress, consensusAddress, commission, description
         );
 
         // create mini validator failed with duplicate moniker
         consensusAddress = address(uint160(uint256(keccak256(abi.encodePacked(operatorAddress)))));
         description = miniValidators.getMiniValidatorDescription(miniValidator);
         vm.expectRevert(MiniValidators.DuplicateMoniker.selector);
-        miniValidators.createMiniValidator(
-            delegation + toLock, operatorAddress, consensusAddress, commission, description
+        miniValidators.createMiniValidator{ value: delegation + toLock }(
+            operatorAddress, consensusAddress, commission, description
         );
     }
 
@@ -63,19 +63,16 @@ contract MiniValidatorsTest is Deployer {
         // create mini validator success
         (address miniValidator,,) = _createMiniValidator(2000 ether);
         address creditContract = miniValidators.getMiniValidatorCreditContract(miniValidator);
-        assertEq(stakeToken.balanceOf(creditContract), 2001 ether);
+        assertEq(creditContract.balance, 2001 ether);
 
         // Try to increase the stake
         uint256 amount = 42 ether;
-        vm.prank(relayer);
-        stakeToken.transfer(miniValidator, amount);
         vm.prank(miniValidator);
-        stakeToken.approve(address(miniValidators), amount);
-        vm.prank(miniValidator);
-        miniValidators.delegate(amount, miniValidator, false);
-        assertEq(stakeToken.balanceOf(creditContract), 2001 ether + amount);
+        miniValidators.delegate{ value: amount }(miniValidator, false);
+        assertEq(creditContract.balance, 2001 ether + amount);
 
         // Try to undelegate
+        uint256 balanceBefore = miniValidator.balance;
         vm.prank(miniValidator);
         miniValidators.undelegate(miniValidator, 10);
         // Skip the unbond period
@@ -83,19 +80,19 @@ contract MiniValidatorsTest is Deployer {
         vm.prank(miniValidator);
         // claim the tokens
         miniValidators.claim(miniValidator, 0);
-        assertEq(stakeToken.balanceOf(creditContract), 2001 ether + amount - 10);
-        assertEq(stakeToken.balanceOf(miniValidator), 10);
+        assertEq(creditContract.balance, 2001 ether + amount - 10);
+        assertEq(miniValidator.balance, balanceBefore + 10);
     }
 
     function testWithdrawReward() public {
         // create mini validator success
         (address miniValidator,,) = _createMiniValidator(2000 ether);
-        assertEq(stakeToken.balanceOf(miniValidators.getMiniValidatorCreditContract(miniValidator)), 2001 ether);
-        uint256 initialBalance = address(miniValidator).balance;
+        assertEq(miniValidators.getMiniValidatorCreditContract(miniValidator).balance, 2001 ether);
 
         // deposit reward
-        hoax(address(validatorSet), 10 ether);
-        miniValidators.depositReward{ value: 10 ether }(0);
+        uint256 reward = 10 ether;
+        hoax(address(validatorSet), reward);
+        miniValidators.depositReward{ value: reward }(0);
 
         // change consensus address
         vm.warp(block.timestamp + 10 days);
@@ -126,14 +123,15 @@ contract MiniValidatorsTest is Deployer {
         // check contract balances
         address stakeCreditMiniAddress = miniValidators.getMiniValidatorCreditContract(miniValidator);
         StakeCreditMini stakeCreditMini = StakeCreditMini(payable(stakeCreditMiniAddress));
-        assertEq(stakeToken.balanceOf(stakeCreditMiniAddress), 2001 ether);
-        assertEq(address(stakeCreditMini).balance, stakeCreditMini.totalReward());
+        assertEq(stakeCreditMiniAddress.balance, 2001 ether + reward);
+        assertEq(address(stakeCreditMini).balance - 2001 ether, stakeCreditMini.totalReward());
 
         // try to withdraw the reward
+        uint256 balanceBefore = address(miniValidator).balance;
         vm.prank(miniValidator);
         miniValidators.withdrawReward();
-        assertEq(address(miniValidator).balance, initialBalance + 10 ether);
-        assertEq(address(stakeCreditMini).balance, 0);
+        assertEq(address(miniValidator).balance, balanceBefore + reward);
+        assertEq(address(stakeCreditMini).balance, 2001 ether);
     }
 
     function testUpdateMiniValidatorSet0() public {
@@ -198,10 +196,6 @@ contract MiniValidatorsTest is Deployer {
             expectedOperatorAddrs[i + 20] = operatorAddrs[i];
         }
         assertEq(newOperatorAddrs.length, 30);
-        for (uint256 i; i < 30; ++i) {
-            console2.log("newOperatorAddrs[%s]: %s", i, newOperatorAddrs[i]);
-            console2.log("expectedOperatorAddrs[%s]: %s", i, expectedOperatorAddrs[i]);
-        }
         assertEq(newOperatorAddrs, expectedOperatorAddrs);
     }
 
@@ -210,7 +204,6 @@ contract MiniValidatorsTest is Deployer {
         (address[] memory operatorAddrs,,) = miniValidators.getMiniValidators(0, 0);
         // unwhitelist a minivalidator
         address[] memory consensusAddrs = new address[](1);
-        console2.log("uhwhitelisted: %s", operatorAddrs[55]);
         consensusAddrs[0] = miniValidators.getMiniValidatorConsensusAddress(operatorAddrs[55]);
         vm.prank(owner.owner());
         miniValidators.removeFromMiniValidatorWhitelist(consensusAddrs);
