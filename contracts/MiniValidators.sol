@@ -308,6 +308,20 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         __Protectable_init_unchained(0x08E68Ec70FA3b629784fDB28887e206ce8561E08);
     }
 
+    /**
+     * @dev Reinitialize the contract after the hard fork
+     */
+    function reinitialize() external reinitializer(2) onlyCoinbase onlyZeroGasPrice {
+        // Redeploy all credit contracts and jail all minivalidators for the to restake
+        for (uint256 i = 0; i < _miniValidatorSet.length(); i++) {
+            address operatorAddress = _miniValidatorSet.at(i);
+            MiniValidator storage valInfo = _miniValidators[operatorAddress];
+            valInfo.creditContract = _deployStakeCredit(operatorAddress, valInfo.description.moniker);
+            valInfo.jailed = true;
+        }
+        numOfJailed += _miniValidatorSet.length();
+    }
+
     /*----------------- external functions -----------------*/
 
     function commitValidation(uint256 height, bytes32 blockHash, bytes calldata signature) external {
@@ -612,12 +626,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         uint256 x1Amount = msg.value;
         if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
 
-        address delegator = msg.sender;
         MiniValidator memory valInfo = _miniValidators[operatorAddress];
-        if ((!isDelegationEnabled || valInfo.jailed) && delegator != operatorAddress) revert OnlySelfDelegation();
-
-        uint256 shares = IStakeCreditMini(valInfo.creditContract).delegate{ value: x1Amount }(delegator);
-        emit Delegated(operatorAddress, delegator, shares, x1Amount);
+        uint256 shares = IStakeCreditMini(valInfo.creditContract).delegate{ value: x1Amount }(operatorAddress);
+        emit Delegated(operatorAddress, operatorAddress, shares, x1Amount);
     }
 
     /**
@@ -792,10 +803,12 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         for (uint256 i = 0; i < validatorsCount && i - skipped < maxElectedMiniValidators; ++i) {
             // index will start from 0 if we reach the end of _miniValidatorSet
             index = (startIndex + i) % validatorsCount;
+            MiniValidator storage valInfo = _miniValidators[_miniValidatorSet.at(index)];
             address operatorAddress = _miniValidatorSet.at(index);
-            address consensusAddress = _miniValidators[operatorAddress].consensusAddress;
+            address consensusAddress = valInfo.consensusAddress;
 
-            if (!miniValidatorWhitelist[consensusAddress]) {
+            // Skip not whitelisted or jailed mini validators
+            if (!miniValidatorWhitelist[consensusAddress] || valInfo.jailed) {
                 skipped++;
                 continue;
             }

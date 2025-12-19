@@ -311,8 +311,10 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         uint256 initAmount
     ) internal onlyInitializing {
         // check before mint
-        uint256 toLock = IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).LOCK_AMOUNT();
-        if (initAmount <= toLock || validator == address(0) || totalSupply() != 0) revert WrongInitContext();
+        uint256 toLock = initAmount == 0 ? 0 : IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).LOCK_AMOUNT();
+        if (initAmount < toLock || validator == address(0) || totalSupply() != 0) {
+            revert WrongInitContext();
+        }
 
         // mint initial tokens to the validator and lock some of them
         // shares is equal to the amount of X1 staked
@@ -326,7 +328,7 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
 
     function _mintAndSync(address account, uint256 x1Amount) internal returns (uint256 shares) {
         // shares here could be zero
-        shares = getSharesByPooledX1(x1Amount);
+        shares = totalPooledX1 == 0 ? x1Amount : getSharesByPooledX1(x1Amount);
         _mint(account, shares);
         totalPooledX1 += x1Amount;
     }

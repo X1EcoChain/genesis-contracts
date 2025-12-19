@@ -272,6 +272,68 @@ contract MiniValidatorsTest is Deployer {
         }
     }
 
+    function testReinitializeCall() public {
+        _testUpdateMiniValidatorSet(20, 500);
+        // redeploy the credit contract of the mini validator
+        vm.prank(block.coinbase);
+        miniValidators.reinitialize();
+        vm.expectRevert("Initializable: contract is already initialized");
+        vm.prank(block.coinbase);
+        miniValidators.reinitialize();
+    }
+
+    function testReinitializeStake() public {
+        _testUpdateMiniValidatorSet(50, 100);
+        (address[] memory operatorAddrs,,) = miniValidators.getMiniValidators(0, 0);
+        // redeploy the credit contract of the mini validator
+        vm.prank(block.coinbase);
+        miniValidators.reinitialize();
+        for (uint256 i = 0; i < operatorAddrs.length; ++i) {
+            // all minivalidators must be jailed after reinitialize
+            (,bool jailed,) = miniValidators.getMiniValidatorBasicInfo(operatorAddrs[i]);
+            assertEq(jailed, true);
+            // and have zero stake
+            address payable creditContract = payable(miniValidators.getMiniValidatorCreditContract(operatorAddrs[i]));
+            assertEq(StakeCreditMini(creditContract).totalPooledX1(), 0);
+            // should no be able to unjail
+            vm.expectRevert();
+            miniValidators.unjail(operatorAddrs[i]);
+            // even after adding a small stake
+            miniValidators.delegate{ value: 1 ether }(operatorAddrs[i], false);
+            vm.expectRevert(MiniValidators.SelfDelegationNotEnough.selector);
+            miniValidators.unjail(operatorAddrs[i]);
+            // try to add stake
+            miniValidators.delegate{ value: 2000 ether }(operatorAddrs[i], false);
+            assertEq(StakeCreditMini(creditContract).totalPooledX1(), 2001 ether);
+            // and unjail
+            miniValidators.unjail(operatorAddrs[i]);
+            (,bool jailed2,) = miniValidators.getMiniValidatorBasicInfo(operatorAddrs[i]);
+            assertEq(jailed2, false);
+        }
+    }
+
+    function testReinitializeUpdateMiniValidatorSet() public {
+        _testUpdateMiniValidatorSet(10, 100);
+        (address[] memory operatorAddrs,,) = miniValidators.getMiniValidators(0, 0);
+        // redeploy the credit contract of the mini validator
+        vm.prank(block.coinbase);
+        miniValidators.reinitialize();
+        // stake and unjail [12-21] minivalidators
+        for (uint256 i = 12; i < 22; ++i) {
+            miniValidators.delegate{ value: 2000 ether }(operatorAddrs[i], false);
+            miniValidators.unjail(operatorAddrs[i]);
+        }
+        // update the mini validator set
+        vm.prank(block.coinbase);
+        miniValidators.updateMiniValidatorSet();
+        // check the active mini validator set
+        (,address[] memory newOperatorAddrs) = miniValidators.getCurrentMiniValidatorSet();
+        assertEq(newOperatorAddrs.length, 10);
+        for (uint256 i = 0; i < 10; ++i) {
+            assertEq(newOperatorAddrs[i], operatorAddrs[i + 12]);
+        }
+    }
+
     function _testUpdateMiniValidatorSet(uint256 maxElectedMiniValidators, uint256 length) public {
         // change the max elected mini validators parameter
         vm.prank(GOV_HUB_ADDR);

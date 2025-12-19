@@ -199,6 +199,7 @@ interface MiniValidators {
     function redelegate(address srcMiniValidator, address dstMiniValidator, uint256 shares, bool delegateVotePower)
         external;
     function redelegateFeeRate() external view returns (uint256);
+    function reinitialize() external;
     function removeFromBlackList(address account) external;
     function removeFromMiniValidatorWhitelist(address[] memory _consensusAddrs) external;
     function resume() external;
