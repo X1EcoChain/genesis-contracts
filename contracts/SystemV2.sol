@@ -17,7 +17,6 @@ contract SystemV2 {
     address internal constant MINI_VALIDATOR_CONTRACT_ADDR = 0x0000000000000000000000000000000000003001;
     address internal constant STAKE_CREDIT_MINI_ADDR = 0x0000000000000000000000000000000000003002;
     address internal constant OWNER_ADDR = 0x0000000000000000000000000000000000003003;
-    address internal constant STAKE_TOKEN_ADDR = 0x0000000000000000000000000000000000003004;
 
     /*----------------- errors -----------------*/
     // @notice signature: 0x97b88354

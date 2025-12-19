@@ -50,7 +50,6 @@ Promise.all([
   readByteCode('miniValidators', 'out/MiniValidators.sol/MiniValidators.json'),
   readByteCode('stakeCreditMini', 'out/StakeCreditMini.sol/StakeCreditMini.json'),
   readByteCode('owner', 'out/Owner.sol/Owner.json'),
-  readByteCode('stakeToken', 'out/StakeToken.sol/StakeToken.json'),
 ]).then((result) => {
   const data = {
     chainId: program.chainId,

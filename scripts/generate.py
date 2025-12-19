@@ -220,15 +220,6 @@ def generate_mini_validators(
 
     replace(contract, r"__Protectable_init_unchained\(.*\);", f"__Protectable_init_unchained({stake_hub_protector});")
 
-def generate_stake_token(initial_supply, initial_holder):
-    contract = "StakeToken.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    replace_parameter(contract, "uint256 private constant INITIAL_SUPPLY", f"{initial_supply}")
-    replace_parameter(contract, "address private constant INITIAL_HOLDER", f"{initial_holder}")
-
 def generate_genesis(output="./genesis.json"):
     subprocess.run(["forge", "build"], cwd=work_dir, check=True)
     subprocess.run(["node", "scripts/generate-genesis.js", "--chainId", f"{chain_id}", "--output", f"{output}"], cwd=work_dir, check=True)
@@ -294,7 +285,6 @@ def mainnet():
     generate_mini_validators(
         init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
     )
-    generate_stake_token(initial_supply, initial_holder)
     generate_genesis()
     print("Generate genesis of mainnet successfully")
 
@@ -357,7 +347,6 @@ def testnet():
     generate_mini_validators(
         init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
     )
-    generate_stake_token(initial_supply, initial_holder)
     generate_genesis("./genesis-testnet.json")
     print("Generate genesis of testnet successfully")
 
@@ -393,8 +382,6 @@ def dev(
     init_minimal_delay: Annotated[str, typer.Option(help="INIT_MINIMAL_DELAY of Timelock")] = "24 hours",
     init_num_of_active_mini_validators: Annotated[str, typer.Option(help="INIT_NUM_OF_ACTIVE_MINI_VALIDATORS of MiniValidators")] = "10",
     max_elected_mini_validators: Annotated[str, typer.Option(help="max_elected_mini_validators of MiniValidators")] = "200",
-    initial_stake_token_supply: Annotated[str, typer.Option(help="initial supply of StakeToken")] = "0",
-    initial_stake_token_holder: Annotated[str, typer.Option(help="initial holder of StakeToken")] = "address(0xdEaD)",
 ):
     global network, chain_id, hex_chain_id
     network = "dev"
@@ -435,7 +422,6 @@ def dev(
     generate_mini_validators(
         init_num_of_active_mini_validators, max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
     )
-    generate_stake_token(initial_stake_token_supply, initial_stake_token_holder)
     generate_genesis()
     print("Generate genesis of dev environment successfully")
 

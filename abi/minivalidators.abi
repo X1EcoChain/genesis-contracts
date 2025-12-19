@@ -234,11 +234,6 @@
         "name": "createMiniValidator",
         "inputs": [
             {
-                "name": "amount",
-                "type": "uint256",
-                "internalType": "uint256"
-            },
-            {
                 "name": "operatorAddress",
                 "type": "address",
                 "internalType": "address"
@@ -305,11 +300,6 @@
         "type": "function",
         "name": "delegate",
         "inputs": [
-            {
-                "name": "amount",
-                "type": "uint256",
-                "internalType": "uint256"
-            },
             {
                 "name": "operatorAddress",
                 "type": "address",
@@ -832,7 +822,7 @@
     },
     {
         "type": "function",
-        "name": "getMiniValidatorTotalPooledTokenRecord",
+        "name": "getMiniValidatorTotalPooledX1Record",
         "inputs": [
             {
                 "name": "operatorAddress",
@@ -1132,7 +1122,7 @@
     },
     {
         "type": "function",
-        "name": "minDelegationTokenChange",
+        "name": "minDelegationX1Change",
         "inputs": [],
         "outputs": [
             {
@@ -1145,7 +1135,7 @@
     },
     {
         "type": "function",
-        "name": "minSelfDelegationToken",
+        "name": "minSelfDelegationX1",
         "inputs": [],
         "outputs": [
             {
@@ -1300,6 +1290,13 @@
             }
         ],
         "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "reinitialize",
+        "inputs": [],
+        "outputs": [],
+        "stateMutability": "nonpayable"
     },
     {
         "type": "function",
@@ -1592,7 +1589,7 @@
                 "internalType": "address"
             },
             {
-                "name": "tokenAmount",
+                "name": "x1Amount",
                 "type": "uint256",
                 "indexed": false,
                 "internalType": "uint256"
@@ -1661,7 +1658,7 @@
                 "internalType": "uint256"
             },
             {
-                "name": "tokenAmount",
+                "name": "x1Amount",
                 "type": "uint256",
                 "indexed": false,
                 "internalType": "uint256"
@@ -1888,7 +1885,7 @@
                 "internalType": "uint256"
             },
             {
-                "name": "tokenAmount",
+                "name": "x1Amount",
                 "type": "uint256",
                 "indexed": false,
                 "internalType": "uint256"
@@ -2014,7 +2011,7 @@
                 "internalType": "uint256"
             },
             {
-                "name": "tokenAmount",
+                "name": "x1Amount",
                 "type": "uint256",
                 "indexed": false,
                 "internalType": "uint256"
@@ -2180,11 +2177,6 @@
     {
         "type": "error",
         "name": "NoMoreFelonyAllowed",
-        "inputs": []
-    },
-    {
-        "type": "error",
-        "name": "NotEnoughAllowance",
         "inputs": []
     },
     {
