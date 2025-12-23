@@ -1144,29 +1144,17 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      */
     function getAvailableReward(address operatorAddress) external view returns (uint256) {
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted();
-        return address(_miniValidators[operatorAddress].creditContract).balance;
+        return IStakeCreditMini(_miniValidators[operatorAddress].creditContract).totalReward();
     }
 
     /**
      * @param operatorAddress the operator address of the mini validator
-     * @param index the index of the day to query(timestamp / 1 days)
      *
-     * @return the mini validator's reward of the day
+     * @return the mini validator's total staked X1
      */
-    function getMiniValidatorRewardRecord(address operatorAddress, uint256 index) external view returns (uint256) {
+    function getMiniValidatorStaked(address operatorAddress) external view returns (uint256) {
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted();
-        return IStakeCreditMini(_miniValidators[operatorAddress].creditContract).rewardRecord(index);
-    }
-
-    /**
-     * @param operatorAddress the operator address of the mini validator
-     * @param index the index of the day to query(timestamp / 1 days)
-     *
-     * @return the mini validator's total pooled X1 of the day
-     */
-    function getMiniValidatorTotalPooledX1Record(address operatorAddress, uint256 index) external view returns (uint256) {
-        if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted();
-        return IStakeCreditMini(_miniValidators[operatorAddress].creditContract).totalPooledX1Record(index);
+        return IStakeCreditMini(_miniValidators[operatorAddress].creditContract).totalPooledX1();
     }
 
     /**

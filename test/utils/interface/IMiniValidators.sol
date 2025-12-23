@@ -164,8 +164,7 @@ interface MiniValidators {
             uint256 totalLength
         );
     function getMiniValidatorLastValidationHeight(address operatorAddress) external view returns (uint256);
-    function getMiniValidatorRewardRecord(address operatorAddress, uint256 index) external view returns (uint256);
-    function getMiniValidatorTotalPooledX1Record(address operatorAddress, uint256 index) external view returns (uint256);
+    function getMiniValidatorStaked(address operatorAddress) external view returns (uint256);
     function getMiniValidatorUpdateTime(address operatorAddress) external view returns (uint256);
     function getMiniValidatorVoteAddress(address operatorAddress) external view returns (bytes memory voteAddress);
     function getMiniValidators(uint256 offset, uint256 limit)
