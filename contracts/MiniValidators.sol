@@ -312,10 +312,12 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      * @dev Reinitialize the contract after the hard fork
      */
     function reinitialize() external reinitializer(2) onlyCoinbase onlyZeroGasPrice {
-        // Redeploy all credit contracts and jail all minivalidators for the to restake
         for (uint256 i = 0; i < _miniValidatorSet.length(); i++) {
             address operatorAddress = _miniValidatorSet.at(i);
             MiniValidator storage valInfo = _miniValidators[operatorAddress];
+            // withdraw all rewards before redeploying credit contracts
+            IStakeCreditMini(valInfo.creditContract).withdrawReward();
+            // Redeploy all credit contracts and jail all minivalidators for them to restake later
             valInfo.creditContract = _deployStakeCredit(operatorAddress, valInfo.description.moniker);
             valInfo.jailed = true;
         }
