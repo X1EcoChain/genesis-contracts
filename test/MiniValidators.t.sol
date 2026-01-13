@@ -292,14 +292,11 @@ contract MiniValidatorsTest is Deployer {
             // all minivalidators must be jailed after reinitialize
             (,bool jailed,) = miniValidators.getMiniValidatorBasicInfo(operatorAddrs[i]);
             assertEq(jailed, true);
-            // and have zero stake
-            address payable creditContract = payable(miniValidators.getMiniValidatorCreditContract(operatorAddrs[i]));
-            assertEq(StakeCreditMini(creditContract).totalPooledX1(), 0);
-            // should no be able to unjail
-            vm.expectRevert();
-            miniValidators.unjail(operatorAddrs[i]);
+            assertEq(miniValidators.getMiniValidatorCreditContract(operatorAddrs[i]), address(0));
             // even after adding a small stake
             miniValidators.delegate{ value: 1 ether }(operatorAddrs[i], false);
+            address payable creditContract = payable(miniValidators.getMiniValidatorCreditContract(operatorAddrs[i]));
+            assertNotEq(creditContract, address(0));
             vm.expectRevert(MiniValidators.SelfDelegationNotEnough.selector);
             miniValidators.unjail(operatorAddrs[i]);
             // try to add stake
@@ -320,7 +317,7 @@ contract MiniValidatorsTest is Deployer {
         miniValidators.reinitialize();
         // stake and unjail [12-21] minivalidators
         for (uint256 i = 12; i < 22; ++i) {
-            miniValidators.delegate{ value: 2000 ether }(operatorAddrs[i], false);
+            miniValidators.delegate{ value: 2001 ether }(operatorAddrs[i], false);
             miniValidators.unjail(operatorAddrs[i]);
         }
         // update the mini validator set

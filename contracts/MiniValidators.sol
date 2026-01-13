@@ -317,8 +317,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             MiniValidator storage valInfo = _miniValidators[operatorAddress];
             // withdraw all rewards before redeploying credit contracts
             IStakeCreditMini(valInfo.creditContract).withdrawReward();
-            // Redeploy all credit contracts and jail all minivalidators for them to restake later
-            valInfo.creditContract = _deployStakeCredit(operatorAddress, valInfo.description.moniker);
+            // Zero out all credit contracts and jail all minivalidators for them to restake later
+            valInfo.creditContract = address(0x0);
             valInfo.jailed = true;
         }
         numOfJailed += _miniValidatorSet.length();
@@ -628,8 +628,16 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         uint256 x1Amount = msg.value;
         if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
 
-        MiniValidator memory valInfo = _miniValidators[operatorAddress];
-        uint256 shares = IStakeCreditMini(valInfo.creditContract).delegate{ value: x1Amount }(operatorAddress);
+        MiniValidator storage valInfo = _miniValidators[operatorAddress];
+
+        // Deploy new credit contract if zero or just delegate otherwise
+        uint256 shares = 0;
+        if (valInfo.creditContract == address(0x0)) {
+            valInfo.creditContract = _deployStakeCredit(operatorAddress, valInfo.description.moniker);
+            shares = IStakeCreditMini(valInfo.creditContract).totalPooledX1();
+        } else {
+            shares = IStakeCreditMini(valInfo.creditContract).delegate{ value: x1Amount }(operatorAddress);
+        }
         emit Delegated(operatorAddress, operatorAddress, shares, x1Amount);
     }
 
