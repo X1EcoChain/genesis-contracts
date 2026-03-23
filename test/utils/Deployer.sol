@@ -13,7 +13,6 @@ import "./interface/IGovernor.sol";
 import "./interface/IGovToken.sol";
 import "./interface/ITimelock.sol";
 import "./interface/IMiniValidators.sol";
-import "./interface/IOwner.sol";
 import "./RLPEncode.sol";
 import "./RLPDecode.sol";
 
@@ -32,7 +31,6 @@ contract Deployer is Test {
     address payable public constant TIMELOCK_ADDR = payable(0x0000000000000000000000000000000000002006);
     address payable public constant MINI_VALIDATORS_ADDR = payable(0x0000000000000000000000000000000000003001);
     address payable public constant STAKE_CREDIT_MINI_ADDR = payable(0x0000000000000000000000000000000000003002);
-    address payable public constant OWNER_ADDR = payable(0x0000000000000000000000000000000000003003);
 
     ValidatorSet public validatorSet;
     SlashIndicator public slashIndicator;
@@ -42,10 +40,8 @@ contract Deployer is Test {
     StakeCredit public stakeCredit;
     Governor public governor;
     GovToken public govToken;
-    Timelock public timelock;
     MiniValidators public miniValidators;
     StakeCreditMini public stakeCreditMini;
-    Owner public owner;
 
     address payable public relayer;
 
@@ -79,14 +75,10 @@ contract Deployer is Test {
         vm.label(address(governor), "Governor");
         govToken = GovToken(GOV_TOKEN_ADDR);
         vm.label(address(govToken), "GovToken");
-        timelock = Timelock(TIMELOCK_ADDR);
-        vm.label(address(timelock), "Timelock");
         miniValidators = MiniValidators(MINI_VALIDATORS_ADDR);
         vm.label(address(miniValidators), "MiniValidators");
         stakeCreditMini = StakeCreditMini(STAKE_CREDIT_MINI_ADDR);
         vm.label(address(stakeCreditMini), "StakeCreditMini");
-        owner = Owner(OWNER_ADDR);
-        vm.label(address(owner), "Owner");
 
         // set the latest code
         bytes memory deployedCode = vm.getDeployedCode("ValidatorSet.sol:ValidatorSet");
@@ -105,20 +97,22 @@ contract Deployer is Test {
         vm.etch(GOVERNOR_ADDR, deployedCode);
         deployedCode = vm.getDeployedCode("GovToken.sol:GovToken");
         vm.etch(GOV_TOKEN_ADDR, deployedCode);
-        deployedCode = vm.getDeployedCode("Timelock.sol:Timelock");
-        vm.etch(TIMELOCK_ADDR, deployedCode);
         deployedCode = vm.getDeployedCode("MiniValidators.sol:MiniValidators");
         vm.etch(MINI_VALIDATORS_ADDR, deployedCode);
         deployedCode = vm.getDeployedCode("StakeCreditMini.sol:StakeCreditMini");
         vm.etch(STAKE_CREDIT_MINI_ADDR, deployedCode);
-        deployedCode = vm.getDeployedCode("Owner.sol:Owner");
-        vm.etch(OWNER_ADDR, deployedCode);
 
         validatorSet.init();
         slashIndicator.init();
+        vm.deal(block.coinbase, 6001 ether * 3);
         vm.prank(block.coinbase);
         miniValidators.initialize();
+        vm.prank(block.coinbase);
+        stakeHub.initialize();
         vm.deal(relayer, 1_000_000_000 ether);
+
+        _createInitialValidators();
+        _createInitialMiniValidators();
     }
 
     function _getNextUserAddress() internal returns (address payable) {
@@ -134,11 +128,48 @@ contract Deployer is Test {
         vm.stopPrank();
     }
 
+    function _createInitialValidators()
+        internal
+        returns (address operatorAddress, address consensusAddress, address credit, bytes memory voteAddress)
+    {
+        uint256 toLock = stakeHub.LOCK_AMOUNT();
+        uint256 delegation = stakeHub.INITIAL_STAKE_AMOUNT();
+
+        (address[] memory operatorAddresses, bytes[] memory voteAddresses) = validatorSet.getLivingValidators();
+        StakeHub.Commission memory commission = StakeHub.Commission({ rate: 10, maxRate: 100, maxChangeRate: 5 });
+        for (uint256 i; i < operatorAddresses.length; ++i) {
+            operatorAddress = operatorAddresses[i];
+            voteAddress = voteAddresses[i];
+            consensusAddress = operatorAddress;
+            credit = stakeHub.getValidatorCreditContract(operatorAddress);
+
+            StakeHub.Description memory description = StakeHub.Description({
+                moniker: string.concat("T", vm.toString(uint24(uint160(operatorAddress)))),
+                identity: vm.toString(operatorAddress),
+                website: vm.toString(operatorAddress),
+                details: vm.toString(operatorAddress)
+            });
+            voteAddress = bytes.concat(
+                hex"00000000000000000000000000000000000000000000000000000000", abi.encodePacked(operatorAddress)
+            );
+            bytes memory blsProof = new bytes(96);
+
+            vm.deal(operatorAddress, delegation + toLock);
+            vm.prank(operatorAddress);
+            stakeHub.createValidator{ value: delegation + toLock }(
+                consensusAddress, voteAddress, blsProof, commission, description
+            );
+
+            credit = stakeHub.getValidatorCreditContract(operatorAddress);
+        }
+    }
+
     function _createValidator(uint256 delegation)
         internal
         returns (address operatorAddress, address consensusAddress, address credit, bytes memory voteAddress)
     {
         uint256 toLock = stakeHub.LOCK_AMOUNT();
+        vm.warp(block.timestamp + 1 days);
 
         operatorAddress = _getNextUserAddress();
         StakeHub.Commission memory commission = StakeHub.Commission({ rate: 10, maxRate: 100, maxChangeRate: 5 });
@@ -154,6 +185,12 @@ contract Deployer is Test {
         bytes memory blsProof = new bytes(96);
         consensusAddress = address(uint160(uint256(keccak256(voteAddress))));
 
+        (,, uint256 totalLength) = stakeHub.getValidators(0, 1);
+        if (stakeHub.getNumOfValidators() <= totalLength) {
+            vm.roll(stakeHub.numUpdateStartBlock() + stakeHub.numUpdateInterval());
+        }
+
+        vm.deal(operatorAddress, delegation + toLock);
         vm.prank(operatorAddress);
         stakeHub.createValidator{ value: delegation + toLock }(
             consensusAddress, voteAddress, blsProof, commission, description
@@ -176,12 +213,16 @@ contract Deployer is Test {
         votingPowers = new uint64[](number);
         voteAddrs = new bytes[](number);
 
+        (,, uint256 totalLength) = stakeHub.getValidators(0, 1);
+        uint256 increments = (number + totalLength) / stakeHub.numUpdateIncrement() + 1;
+        vm.roll(stakeHub.numUpdateStartBlock() + increments * stakeHub.numUpdateInterval());
+
         address operatorAddress;
         address consensusAddress;
         uint64 votingPower;
         bytes memory voteAddress;
         for (uint256 i; i < number; ++i) {
-            votingPower = 2000 * 1e8;
+            votingPower = 250_000 * 1e8;
             (operatorAddress, consensusAddress,, voteAddress) = _createValidator(uint256(votingPower) * 1e10);
 
             operatorAddrs[i] = operatorAddress;
@@ -189,9 +230,37 @@ contract Deployer is Test {
             votingPowers[i] = votingPower;
             voteAddrs[i] = voteAddress;
         }
+    }
 
-        vm.prank(owner.owner());
-        validatorSet.addToValidatorWhitelist(consensusAddrs);
+    function _createInitialMiniValidators()
+        internal
+        returns (address operatorAddress, address consensusAddress, address credit)
+    {
+        uint256 toLock = miniValidators.LOCK_AMOUNT();
+        uint256 delegation = miniValidators.INITIAL_STAKE_AMOUNT();
+
+        MiniValidators.Commission memory commission = MiniValidators.Commission({ rate: 10, maxRate: 100, maxChangeRate: 5 });
+        (address[] memory operatorAddresses, uint256 totalLength) = miniValidators.getInitialMiniValidators(0, 0);
+        require(totalLength == operatorAddresses.length, "totalLength != operatorAddresses.length");
+        for (uint256 i; i < operatorAddresses.length; ++i) {
+            operatorAddress = operatorAddresses[i];
+            consensusAddress = operatorAddress;
+
+            MiniValidators.Description memory description = MiniValidators.Description({
+                moniker: string.concat("MV", vm.toString(nonce++)),
+                identity: vm.toString(operatorAddress),
+                website: vm.toString(operatorAddress),
+                details: vm.toString(operatorAddress)
+            });
+
+            vm.deal(operatorAddress, delegation + toLock);
+            vm.prank(operatorAddress);
+            miniValidators.createMiniValidator{ value: delegation + toLock }(
+                operatorAddress, consensusAddress, commission, description
+            );
+
+            credit = miniValidators.getMiniValidatorCreditContract(operatorAddress);
+        }
     }
 
     function _createMiniValidator(uint256 delegation)
@@ -209,14 +278,16 @@ contract Deployer is Test {
         });
         consensusAddress = address(uint160(uint256(keccak256(abi.encodePacked(operatorAddress)))));
 
+        if (miniValidators.getNumOfMiniValidators() <= miniValidators.getMiniValidatorsCount()) {
+            vm.roll(miniValidators.numUpdateStartBlock() + miniValidators.numUpdateInterval());
+        }
+
         vm.prank(relayer);
         miniValidators.createMiniValidator{ value: delegation + toLock }(
             operatorAddress, consensusAddress, commission, description
         );
 
         credit = miniValidators.getMiniValidatorCreditContract(operatorAddress);
-
-        console.log("operatorAddress", operatorAddress);
     }
 
     function _batchCreateMiniValidators(uint256 number)
@@ -226,16 +297,16 @@ contract Deployer is Test {
         operatorAddrs = new address[](number);
         consensusAddrs = new address[](number);
 
+        uint256 increments = number / miniValidators.numUpdateIncrement() + 1;
+        vm.roll(miniValidators.numUpdateStartBlock() + increments * miniValidators.numUpdateInterval());
+
         address operatorAddress;
         address consensusAddress;
         for (uint256 i; i < number; ++i) {
-            (operatorAddress, consensusAddress,) = _createMiniValidator(2000 ether);
+            (operatorAddress, consensusAddress,) = _createMiniValidator(100_000 ether);
 
             operatorAddrs[i] = operatorAddress;
             consensusAddrs[i] = consensusAddress;
         }
-
-        vm.prank(owner.owner());
-        miniValidators.addToMiniValidatorWhitelist(consensusAddrs);
     }
 }

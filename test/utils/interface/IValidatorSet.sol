@@ -38,12 +38,12 @@ interface ValidatorSet {
     function INIT_MAINTAIN_SLASH_SCALE() external view returns (uint256);
     function INIT_MAX_NUM_OF_MAINTAINING() external view returns (uint256);
     function INIT_MINI_VALIDATOR_RATIO() external view returns (uint256);
+    function INIT_NUM_OF_BACKUP_VALIDATORS() external view returns (uint256);
     function INIT_NUM_OF_CABINETS() external view returns (uint256);
     function INIT_SYSTEM_REWARD_RATIO() external view returns (uint256);
     function INIT_VALIDATORSET_BYTES() external view returns (bytes memory);
     function MAX_SYSTEM_REWARD_BALANCE() external view returns (uint256);
     function MINI_VALIDATOR_CONTRACT_ADDR() external view returns (address);
-    function OWNER_ADDR() external view returns (address);
     function SLASH_CONTRACT_ADDR() external view returns (address);
     function STAKE_CREDIT_ADDR() external view returns (address);
     function STAKE_CREDIT_MINI_ADDR() external view returns (address);
@@ -51,11 +51,22 @@ interface ValidatorSet {
     function SYSTEM_REWARD_ADDR() external view returns (address);
     function TIMELOCK_ADDR() external view returns (address);
     function VALIDATOR_CONTRACT_ADDR() external view returns (address);
-    function addToValidatorWhitelist(address[] memory _consensusAddrs) external;
     function alreadyInit() external view returns (bool);
-    function x1ecoChainId() external view returns (uint16);
+    function backupValidatorsList(uint256)
+        external
+        view
+        returns (
+            address consensusAddress,
+            address payable feeAddress,
+            address BBCFeeAddress,
+            uint64 votingPower,
+            bool jailed,
+            uint256 incoming
+        );
+    function backupVoteAddrsList(uint256) external view returns (bytes memory);
     function burnRatio() external view returns (uint256);
     function canEnterMaintenance(uint256 index) external view returns (bool);
+    function clearEmergencyModeData() external;
     function currentValidatorSet(uint256)
         external
         view
@@ -71,14 +82,21 @@ interface ValidatorSet {
     function currentVoteAddrFullSet(uint256) external view returns (bytes memory);
     function deposit(address valAddr) external payable;
     function distributeFinalityReward(address[] memory valAddrs, uint256[] memory weights) external;
+    function emergencyUpdateValidatorSet(
+        address[] memory _consensusAddrs,
+        uint64[] memory _votingPowers,
+        bytes[] memory _voteAddrs
+    ) external;
     function enterMaintenance() external;
     function exitMaintenance() external;
     function expireTimeSecondGap() external view returns (uint256);
     function felony(address validator) external;
+    function getCurrentAndBackupValidators() external view returns (address[] memory, address[] memory);
     function getCurrentValidatorIndex(address validator) external view returns (uint256);
     function getIncoming(address validator) external view returns (uint256);
     function getLivingValidators() external view returns (address[] memory, bytes[] memory);
     function getMiningValidators() external view returns (address[] memory, bytes[] memory);
+    function getNumOfBackupValidators() external view returns (uint256);
     function getTurnLength() external view returns (uint256);
     function getValidators() external view returns (address[] memory);
     function getWorkingValidatorCount() external view returns (uint256 workingValidatorCount);
@@ -87,20 +105,21 @@ interface ValidatorSet {
     function isMonitoredForMaliciousVote(bytes memory voteAddr) external view returns (bool);
     function isSystemRewardIncluded() external view returns (bool);
     function isWorkingValidator(uint256 index) external view returns (bool);
+    function lastEmergencyBlockHeight() external view returns (uint256);
     function maintainSlashScale() external view returns (uint256);
     function maxNumOfCandidates() external view returns (uint256);
     function maxNumOfMaintaining() external view returns (uint256);
     function maxNumOfWorkingCandidates() external view returns (uint256);
     function miniValidatorRatio() external view returns (uint256);
     function misdemeanor(address validator) external;
+    function numOfBackupValidators() external view returns (uint256);
     function numOfCabinets() external view returns (uint256);
     function numOfJailed() external view returns (uint256);
     function numOfMaintaining() external view returns (uint256);
-    function numOfWhitelistedValidators() external view returns (uint256);
     function previousBalanceOfSystemReward() external view returns (uint256);
     function previousHeight() external view returns (uint256);
     function previousVoteAddrFullSet(uint256) external view returns (bytes memory);
-    function removeFromValidatorWhitelist(address[] memory _consensusAddrs) external;
+    function resubmitBackupValidators() external;
     function systemRewardAntiMEVRatio() external view returns (uint256);
     function systemRewardBaseRatio() external view returns (uint256);
     function totalInComing() external view returns (uint256);
@@ -115,5 +134,5 @@ interface ValidatorSet {
         external
         view
         returns (uint256 enterMaintenanceHeight, bool isMaintaining, bytes memory voteAddress);
-    function validatorWhitelist(address) external view returns (bool);
+    function x1ecoChainId() external view returns (uint16);
 }

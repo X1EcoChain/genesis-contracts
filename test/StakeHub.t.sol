@@ -19,7 +19,7 @@ contract StakeHubTest is Deployer {
     // Add NodeID related events and errors
     event NodeIDAdded(address indexed validator, bytes32 nodeID);
     event NodeIDRemoved(address indexed validator, bytes32 nodeID);
-    
+
     error ExceedsMaxNodeIDs();
     error DuplicateNodeID();
     error InvalidNodeID();
@@ -53,12 +53,14 @@ contract StakeHubTest is Deployer {
 
     function testCreateValidator() public {
         // create validator success
-        (address validator,,,) = _createValidator(2000 ether);
+        (address validator,,,) = _createValidator(250_000 ether);
         address consensusAddress = stakeHub.getValidatorConsensusAddress(validator);
         bytes memory voteAddress = stakeHub.getValidatorVoteAddress(validator);
 
         address operatorAddress = _getNextUserAddress();
         vm.startPrank(operatorAddress);
+
+        vm.roll(block.number + stakeHub.numUpdateInterval());
 
         // create failed with duplicate consensus address
         uint256 delegation = 2000 ether;
@@ -97,7 +99,7 @@ contract StakeHubTest is Deployer {
 
     function testEditValidator() public {
         // create validator
-        (address validator,,,) = _createValidator(2000 ether);
+        (address validator,,,) = _createValidator(250_000 ether);
         vm.startPrank(validator);
 
         // edit failed because of `UpdateTooFrequently`
@@ -153,7 +155,7 @@ contract StakeHubTest is Deployer {
 
     function testDelegate() public {
         address delegator = _getNextUserAddress();
-        (address validator,, address credit,) = _createValidator(2000 ether);
+        (address validator,, address credit,) = _createValidator(250_000 ether);
         vm.startPrank(delegator);
 
         // fail with not self delegate
@@ -169,8 +171,8 @@ contract StakeHubTest is Deployer {
 
         // success case
         uint256 sharesBefore = IStakeCredit(credit).balanceOf(validator);
-        console.log("sharesBefore", sharesBefore);
         uint256 x1Amount = 100 ether;
+        vm.deal(validator, x1Amount);
         stakeHub.delegate{ value: x1Amount }(validator, false);
         uint256 shares = IStakeCredit(credit).balanceOf(validator);
         assertEq(shares, sharesBefore + x1Amount);
@@ -181,13 +183,13 @@ contract StakeHubTest is Deployer {
     }
 
     function testUndelegate() public {
-        address delegator = _getNextUserAddress();
-        (address validator,, address credit,) = _createValidator(2000 ether);
-        vm.startPrank(delegator);
+        (address validator,, address credit,) = _createValidator(250_000 ether);
+        vm.startPrank(validator);
+        vm.deal(validator, 1_000 ether);
 
         uint256 x1Amount = 100 ether;
         stakeHub.delegate{ value: x1Amount }(validator, false);
-        uint256 shares = IStakeCredit(credit).balanceOf(delegator);
+        uint256 shares = IStakeCredit(credit).balanceOf(validator);
 
         // failed with not enough shares
         vm.expectRevert(StakeCredit.InsufficientBalance.selector);
@@ -201,19 +203,20 @@ contract StakeHubTest is Deployer {
         stakeHub.claim(validator, 0);
 
         // claim success
+        uint256 stake = x1Amount + 250_000 ether;
         vm.warp(block.timestamp + 7 days);
-        uint256 balanceBefore = delegator.balance;
+        uint256 balanceBefore = validator.balance;
         vm.expectEmit(true, true, false, true, address(stakeHub));
-        emit Claimed(validator, delegator, x1Amount / 2);
+        emit Claimed(validator, validator, stake / 2);
         stakeHub.claim(validator, 0);
-        uint256 balanceAfter = delegator.balance;
-        assertEq(balanceAfter - balanceBefore, x1Amount / 2);
+        uint256 balanceAfter = validator.balance;
+        assertEq(balanceAfter - balanceBefore, stake / 2);
 
         vm.stopPrank();
     }
 
     function testUndelegateAll() public {
-        uint256 selfDelegation = 2000 ether;
+        uint256 selfDelegation = 250_000 ether;
         uint256 toLock = stakeHub.LOCK_AMOUNT();
         (address validator,, address credit,) = _createValidator(selfDelegation);
         uint256 _totalShares = IStakeCredit(credit).totalSupply();
@@ -229,52 +232,16 @@ contract StakeHubTest is Deployer {
         assertEq(_totalShares, toLock, "wrong total shares");
         _totalPooledX1 = IStakeCredit(credit).totalPooledX1();
         assertEq(_totalPooledX1, toLock, "wrong total pooled X1");
+        assertEq(stakeHub.isValidatorLocked(validator), true);
+
+        vm.warp(block.timestamp + 7 days);
+        stakeHub.claim(validator, 0);
 
         // 2. delegate again
+        vm.expectRevert(StakeHub.ValidatorNotExisted.selector);
         stakeHub.delegate{ value: selfDelegation }(validator, false);
-        _totalShares = IStakeCredit(credit).totalSupply();
-        assertEq(_totalShares, selfDelegation + toLock, "wrong total shares");
-        _totalPooledX1 = IStakeCredit(credit).totalPooledX1();
-        assertEq(_totalPooledX1, selfDelegation + toLock, "wrong total pooled X1");
 
         vm.stopPrank();
-    }
-
-    function testRedelegate() public {
-        address delegator = _getNextUserAddress();
-        (address validator1,, address credit1,) = _createValidator(2000 ether);
-        (address validator2,, address credit2,) = _createValidator(2000 ether);
-        vm.startPrank(delegator);
-
-        uint256 x1Amount = 100 ether;
-        stakeHub.delegate{ value: x1Amount }(validator1, false);
-        uint256 oldShares = IStakeCredit(credit1).balanceOf(delegator);
-
-        // failed with too small redelegation amount
-        vm.expectRevert(StakeHub.DelegationAmountTooSmall.selector);
-        stakeHub.redelegate(validator1, validator2, 1, false);
-
-        // failed with not enough shares
-        vm.expectRevert(StakeCredit.InsufficientBalance.selector);
-        stakeHub.redelegate(validator1, validator2, oldShares + 1, false);
-
-        // success case
-        uint256 redelegateFeeRate = stakeHub.redelegateFeeRate();
-        uint256 feeBase = stakeHub.REDELEGATE_FEE_RATE_BASE();
-        uint256 redelegateFee = x1Amount * redelegateFeeRate / feeBase;
-        uint256 expectedShares = (x1Amount - redelegateFee) * IStakeCredit(credit2).totalSupply()
-            / (IStakeCredit(credit2).totalPooledX1() + redelegateFee);
-        stakeHub.redelegate(validator1, validator2, oldShares, false);
-        uint256 newShares = IStakeCredit(credit2).balanceOf(delegator);
-        assertEq(newShares, expectedShares);
-
-        vm.stopPrank();
-
-        // self redelegate failed because of `SelfDelegationNotEnough`
-        uint256 selfDelegation = 2000 ether;
-        vm.expectRevert(StakeHub.SelfDelegationNotEnough.selector);
-        vm.prank(validator1);
-        stakeHub.redelegate(validator1, validator2, selfDelegation, false);
     }
 
     function testReceiveX1() public {
@@ -285,7 +252,7 @@ contract StakeHubTest is Deployer {
         assertTrue(!success);
 
         // send to credit contract directly
-        (,, address credit,) = _createValidator(2000 ether);
+        (,, address credit,) = _createValidator(250_000 ether);
         (success,) = credit.call{ value: 1 ether }("");
         assertTrue(!success);
         (success,) = credit.call{ value: 1 ether }(hex"12");
@@ -299,16 +266,14 @@ contract StakeHubTest is Deployer {
     }
 
     function testDistributeReward() public {
-        address delegator = _getNextUserAddress();
-        uint256 selfDelegation = 2000 ether;
+        uint256 selfDelegation = 250_000 ether;
         (address validator,, address credit,) = _createValidator(selfDelegation);
 
-        // 1. delegate 100 X1 and get 100 * 1e18 shares
-        uint256 delegation = 100 ether;
-        vm.prank(delegator);
-        stakeHub.delegate{ value: delegation }(validator, false);
-        uint256 shares = IStakeCredit(credit).balanceOf(delegator);
-        assertEq(shares, delegation);
+        // 1. initial state
+        uint256 shares = IStakeCredit(credit).balanceOf(validator);
+        assertEq(shares, selfDelegation);
+        uint256 preTotalShares = IStakeCredit(credit).totalSupply();
+        uint256 preTotalPooledX1 = IStakeCredit(credit).totalPooledX1();
 
         // 2. distribute reward
         uint256 reward = 100 ether;
@@ -319,48 +284,43 @@ contract StakeHubTest is Deployer {
         vm.prank(VALIDATOR_CONTRACT_ADDR);
         stakeHub.distributeReward{ value: reward }(consensusAddress);
 
-        // 3. check shares
-        // reward: 100 ether
-        // commissionToValidator: reward(100 ether) * commissionRate(10/10000) = 0.1 ether
-        // preTotalPooledX1: locked amount(1 ether) + selfDelegation(2000 ether) + delegation(100 ether) + (reward - commissionToValidator)(99.9 ether) = 2200.9 ether
-        // preTotalShares: locked shares(1 ether) + selfDelegation(2000 ether) + delegation(100 ether)
-        // curTotalShares: preTotalShares + commissionToValidator * preTotalShares  / preTotalPooledX1 = 2101095460947794084238
-        // curTotalPooledX1: preTotalPooledX1 + commissionToValidator = 2201 ether
-        // expectedX1Amount: shares(100 ether) * curTotalPooledX1 / curTotalShares
-        uint256 _totalShares = IStakeCredit(credit).totalSupply();
-        assertEq(_totalShares, 2101095460947794084238, "wrong total shares");
-        uint256 expectedX1Amount = shares * 2201 ether / uint256(2101095460947794084238);
-        uint256 realX1Amount = IStakeCredit(credit).getPooledX1ByShares(shares);
-        assertEq(realX1Amount, expectedX1Amount, "wrong X1 amount");
+        // 3. check shares and pooled X1
+        uint256 totalSharesAfterReward = IStakeCredit(credit).totalSupply();
+        uint256 totalPooledX1AfterReward = IStakeCredit(credit).totalPooledX1();
+        {
+            StakeHub.Commission memory commissionInfo = stakeHub.getValidatorCommission(validator);
+            uint256 commission = (reward * uint256(commissionInfo.rate)) / 10_000;
+            uint256 rewardToAll = reward - commission;
+            uint256 expectedTotalShares =
+                preTotalShares + ((commission * preTotalShares) / (preTotalPooledX1 + rewardToAll));
+            assertEq(totalSharesAfterReward, expectedTotalShares, "wrong total shares");
+        }
+        assertEq(totalPooledX1AfterReward, preTotalPooledX1 + reward, "wrong total pooled X1");
+        assertEq(
+            IStakeCredit(credit).getPooledX1ByShares(shares),
+            (shares * totalPooledX1AfterReward) / totalSharesAfterReward,
+            "wrong X1 amount"
+        );
 
-        // 4. undelegate and submit new delegate
-        vm.prank(delegator);
-        stakeHub.undelegate(validator, shares);
-
-        // totalShares: 2101095460947794084238 - 100 ether = 2001095460947794084238
-        // totalPooledX1: 2201 ether - (100 ether + 99.9 ether * 100 / 2101 ) = 2096245121370775821038
-        // newShares: 100 ether * totalShares / totalPooledX1
-        uint256 _totalPooledX1 = IStakeCredit(credit).totalPooledX1();
-        assertEq(_totalPooledX1, 2096245121370775821038, "wrong total pooled X1");
-        uint256 expectedShares = 100 ether * uint256(2001095460947794084238) / uint256(2096245121370775821038);
-        address newDelegator = _getNextUserAddress();
-        vm.prank(newDelegator);
+        // 4. delegate after reward
+        uint256 delegation = 100 ether;
+        uint256 balanceBefore = IStakeCredit(credit).balanceOf(validator);
+        uint256 expectedMintedShares = (delegation * totalSharesAfterReward) / totalPooledX1AfterReward;
+        vm.deal(validator, delegation);
+        vm.prank(validator);
         stakeHub.delegate{ value: delegation }(validator, false);
-        uint256 newShares = IStakeCredit(credit).balanceOf(newDelegator);
-        assertEq(newShares, expectedShares, "wrong new shares");
+        uint256 balanceAfter = IStakeCredit(credit).balanceOf(validator);
+        assertEq(balanceAfter - balanceBefore, expectedMintedShares, "wrong minted shares");
     }
 
     function testDowntimeSlash() public {
         // totalShares: 2100095458884494749761
         // totalPooledX1: 2200 ether
-        uint256 selfDelegation = 2000 ether;
+        uint256 selfDelegation = 250_000 ether;
         uint256 reward = 100 ether;
+        vm.roll(stakeHub.numUpdateStartBlock() + stakeHub.numUpdateInterval() * 2);
         (address validator,, address credit,) = _createValidator(selfDelegation);
         _createValidator(selfDelegation); // create 2 validator to avoid empty jail
-
-        address delegator = _getNextUserAddress();
-        vm.prank(delegator);
-        stakeHub.delegate{ value: 100 ether }(validator, false);
 
         address consensusAddress = stakeHub.getValidatorConsensusAddress(validator);
         vm.deal(VALIDATOR_CONTRACT_ADDR, VALIDATOR_CONTRACT_ADDR.balance + reward);
@@ -368,7 +328,7 @@ contract StakeHubTest is Deployer {
         stakeHub.distributeReward{ value: reward }(consensusAddress);
 
         uint256 preDelegatorX1Amount =
-            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(delegator));
+            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(validator));
         uint256 preValidatorX1Amount =
             IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(validator));
 
@@ -384,10 +344,10 @@ contract StakeHubTest is Deployer {
             IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(validator));
         assertApproxEqAbs(preValidatorX1Amount, curValidatorX1Amount + slashAmt, 1); // there may be 1 delta due to the precision
 
-        // check delegator's share
+        // check validator's share
         uint256 curDelegatorX1Amount =
-            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(delegator));
-        assertApproxEqAbs(preDelegatorX1Amount, curDelegatorX1Amount, 1); // there may be 1 delta due to the precision
+            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(validator));
+        assertApproxEqAbs(preDelegatorX1Amount - slashAmt, curDelegatorX1Amount, 1); // there may be 1 delta due to the precision
 
         // unjail
         (, bool jailed,) = stakeHub.getValidatorBasicInfo(validator);
@@ -407,13 +367,10 @@ contract StakeHubTest is Deployer {
     function testDoubleSignSlash() public {
         // totalShares: 2100095458884494749761
         // totalPooledX1: 2200 ether
-        uint256 selfDelegation = 2000 ether;
+        uint256 selfDelegation = 250_000 ether;
         uint256 reward = 100 ether;
+        uint256 felonySlashAmount = stakeHub.felonySlashAmount();
         (address validator,, address credit,) = _createValidator(selfDelegation);
-
-        address delegator = _getNextUserAddress();
-        vm.prank(delegator);
-        stakeHub.delegate{ value: 100 ether }(validator, false);
 
         address consensusAddress = stakeHub.getValidatorConsensusAddress(validator);
         vm.deal(VALIDATOR_CONTRACT_ADDR, VALIDATOR_CONTRACT_ADDR.balance + reward);
@@ -421,7 +378,7 @@ contract StakeHubTest is Deployer {
         stakeHub.distributeReward{ value: reward }(consensusAddress);
 
         uint256 preDelegatorX1Amount =
-            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(delegator));
+            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(validator));
 
         vm.startPrank(SLASH_CONTRACT_ADDR);
 
@@ -430,22 +387,19 @@ contract StakeHubTest is Deployer {
         emit ValidatorSlashed(validator, 0, 0, 0);
         stakeHub.doubleSignSlash(consensusAddress);
 
-        // check delegator's share
+        // check validator's share
         uint256 curDelegatorX1Amount =
-            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(delegator));
-        assertApproxEqAbs(preDelegatorX1Amount, curDelegatorX1Amount, 1); // there may be 1 delta due to the precision
+            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(validator));
+        assertApproxEqAbs(preDelegatorX1Amount - felonySlashAmount, curDelegatorX1Amount, 1); // there may be 1 delta due to the precision
     }
 
     function testMaliciousVoteSlash() public {
         // totalShares: 2100095458884494749761
         // totalPooledX1: 2200 ether
-        uint256 selfDelegation = 2000 ether;
+        uint256 selfDelegation = 250_000 ether;
         uint256 reward = 100 ether;
         (address validator,, address credit,) = _createValidator(selfDelegation);
-
-        address delegator = _getNextUserAddress();
-        vm.prank(delegator);
-        stakeHub.delegate{ value: 100 ether }(validator, false);
+        uint256 felonySlashAmount = stakeHub.felonySlashAmount();
 
         address consensusAddress = stakeHub.getValidatorConsensusAddress(validator);
         bytes memory voteAddr = stakeHub.getValidatorVoteAddress(validator);
@@ -454,7 +408,7 @@ contract StakeHubTest is Deployer {
         stakeHub.distributeReward{ value: reward }(consensusAddress);
 
         uint256 preDelegatorX1Amount =
-            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(delegator));
+            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(validator));
 
         // malicious vote slash type: 2
         vm.expectEmit(true, false, false, false, address(stakeHub)); // as slash amount may vary by 1, we don't check the event data
@@ -464,12 +418,13 @@ contract StakeHubTest is Deployer {
 
         // check delegator's share
         uint256 curDelegatorX1Amount =
-            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(delegator));
-        assertApproxEqAbs(preDelegatorX1Amount, curDelegatorX1Amount, 1); // there may be 1 delta due to the precision
+            IStakeCredit(credit).getPooledX1ByShares(IStakeCredit(credit).balanceOf(validator));
+        assertApproxEqAbs(preDelegatorX1Amount - felonySlashAmount, curDelegatorX1Amount, 1); // there may be 1 delta due to the precision
     }
 
     function testUpdateValidatorSetV2() public {
         uint256 length = stakeHub.maxElectedValidators();
+        vm.roll(stakeHub.numUpdateStartBlock() + stakeHub.numUpdateInterval() * length);
         address[] memory newConsensusAddrs = new address[](length);
         uint64[] memory newVotingPower = new uint64[](length);
         bytes[] memory newVoteAddrs = new bytes[](length);
@@ -478,7 +433,7 @@ contract StakeHubTest is Deployer {
         uint64 votingPower;
         bytes memory voteAddress;
         for (uint256 i; i < length; ++i) {
-            votingPower = (2000 + uint64(i) * 2 + 1) * 1e8;
+            votingPower = (250_000 + uint64(i) * 2 + 1) * 1e8;
             (operatorAddress,,,) = _createValidator(uint256(votingPower) * 1e10);
             consensusAddress = stakeHub.getValidatorConsensusAddress(operatorAddress);
             voteAddress = stakeHub.getValidatorVoteAddress(operatorAddress);
@@ -652,7 +607,7 @@ contract StakeHubTest is Deployer {
 
     function testAgent() external {
         // create validator
-        (address validator,,,) = _createValidator(2000 ether);
+        (address validator,,,) = _createValidator(250_000 ether);
         vm.startPrank(validator);
 
         // edit failed because of `UpdateTooFrequently`
@@ -726,11 +681,13 @@ contract StakeHubTest is Deployer {
              vm.prank(GOV_HUB_ADDR);
              stakeHub.updateParam("maxNodeIDs", abi.encode(uint256(5)));
          }
- 
+
+        vm.roll(stakeHub.numUpdateStartBlock() + stakeHub.numUpdateInterval() * 2);
+
          // Create two validators
-         (address validator1,,,) = _createValidator(2000 ether);
-         (address validator2,,,) = _createValidator(2000 ether);
- 
+         (address validator1,,,) = _createValidator(250_000 ether);
+         (address validator2,,,) = _createValidator(250_000 ether);
+
          // Add NodeIDs to validator1
          bytes32[] memory nodeIDs1 = new bytes32[](2);
          nodeIDs1[0] = bytes32(0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef);
@@ -738,7 +695,7 @@ contract StakeHubTest is Deployer {
          vm.startPrank(validator1);
          stakeHub.addNodeIDs(nodeIDs1);
          vm.stopPrank();
- 
+
          // Add NodeIDs to validator2
          bytes32[] memory nodeIDs2 = new bytes32[](2);
          nodeIDs2[0] = bytes32(0x1111111111111111111111111111111111111111111111111111111111111111);
@@ -746,12 +703,12 @@ contract StakeHubTest is Deployer {
          vm.startPrank(validator2);
          stakeHub.addNodeIDs(nodeIDs2);
          vm.stopPrank();
- 
+
          // Test getNodeIDs with both validators
          address[] memory validatorsToQuery = new address[](2);
          validatorsToQuery[0] = validator1;
          validatorsToQuery[1] = validator2;
- 
+
          (address[] memory consensusAddresses, bytes32[][] memory result) = stakeHub.getNodeIDs(validatorsToQuery);
          assertEq(result.length, 2, "Should return results for both validators");
          assertEq(consensusAddresses.length, 2, "Should return consensus addresses for both validators");
@@ -772,7 +729,7 @@ contract StakeHubTest is Deployer {
         }
 
         // Create a validator
-        (address validator,,,) = _createValidator(2000 ether);
+        (address validator,,,) = _createValidator(250_000 ether);
 
         // Add initial NodeIDs
         bytes32[] memory initialNodeIDs = new bytes32[](3);
@@ -799,7 +756,7 @@ contract StakeHubTest is Deployer {
         address[] memory validatorsToQuery = new address[](1);
         validatorsToQuery[0] = validator;
         (, bytes32[][] memory result) = stakeHub.getNodeIDs(validatorsToQuery);
-        
+
         assertEq(result[0].length, 1, "Should have 1 remaining NodeID");
         assertEq(result[0][0], initialNodeIDs[1], "Remaining NodeID should match");
 
@@ -823,7 +780,7 @@ contract StakeHubTest is Deployer {
         }
 
         // Create a validator
-        (address validator,,,) = _createValidator(2000 ether);
+        (address validator,,,) = _createValidator(250_000 ether);
 
         // Add initial NodeIDs to reach exactly 5
         bytes32[] memory initialNodeIDs = new bytes32[](5);
@@ -852,7 +809,7 @@ contract StakeHubTest is Deployer {
         address[] memory validatorsToQuery = new address[](1);
         validatorsToQuery[0] = validator;
         (, bytes32[][] memory result) = stakeHub.getNodeIDs(validatorsToQuery);
-        
+
         assertEq(result[0].length, 5, "Should have 5 NodeIDs");
         assertEq(result[0][0], initialNodeIDs[0], "First NodeID should match");
         assertEq(result[0][1], initialNodeIDs[1], "Second NodeID should match");
@@ -866,5 +823,28 @@ contract StakeHubTest is Deployer {
         tooManyNodeIDs[0] = bytes32(0x4444444444444444444444444444444444444444444444444444444444444444);
         vm.expectRevert(ExceedsMaxNodeIDs.selector);
         stakeHub.addNodeIDs(tooManyNodeIDs);
+    }
+
+    function testNumOfValidators() public {
+        uint256 initNumOfValidators = stakeHub.initNumOfValidators();
+        uint256 numUpdateStartBlock = stakeHub.numUpdateStartBlock();
+        uint256 numUpdateInterval = stakeHub.numUpdateInterval();
+        uint256 numUpdateIncrement = stakeHub.numUpdateIncrement();
+        // number of validators starts from initNumOfValidators
+        assertEq(stakeHub.getNumOfValidators(), initNumOfValidators);
+        vm.roll(100);
+        assertEq(stakeHub.getNumOfValidators(), initNumOfValidators);
+        // the first increment should be at block num = numUpdateStartBlock + numUpdateIncrement
+        vm.roll(numUpdateStartBlock + numUpdateInterval);
+        assertEq(stakeHub.getNumOfValidators(), initNumOfValidators + numUpdateIncrement);
+        // the second increment
+        vm.roll(numUpdateStartBlock + 2 * numUpdateInterval);
+        assertEq(stakeHub.getNumOfValidators(), initNumOfValidators + 2 * numUpdateIncrement);
+        // the third increment
+        vm.roll(numUpdateStartBlock + 3 * numUpdateInterval);
+        assertEq(stakeHub.getNumOfValidators(), initNumOfValidators + 3 * numUpdateIncrement);
+        // the number of validators should not exceed maxNumOfValidators
+        vm.roll(numUpdateStartBlock + 200 * numUpdateInterval);
+        assertEq(stakeHub.getNumOfValidators(), stakeHub.maxNumOfValidators());
     }
 }

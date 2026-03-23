@@ -5,6 +5,7 @@ import "@openzeppelin/contracts/proxy/transparent/TransparentUpgradeableProxy.so
 import "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts/utils/Strings.sol";
 
 import "./SystemV2.sol";
 import "./extension/Protectable.sol";
@@ -14,21 +15,25 @@ import "./interface/0.8.x/IStakeHub.sol";
 import "./interface/0.8.x/IStakeCreditMini.sol";
 import "./interface/0.8.x/ISlashIndicator.sol";
 import "./lib/0.8.x/Utils.sol";
+import "./lib/0.8.x/RLPDecode.sol";
 
 contract MiniValidators is SystemV2, Initializable, Protectable {
     using Utils for string;
     using Utils for bytes;
     using EnumerableSet for EnumerableSet.AddressSet;
+    using RLPDecode for *;
 
     /*----------------- constants -----------------*/
+
+    bytes public constant INIT_MINIVALIDATORSET_BYTES = hex"f83f94141373c56c1bd6e69c8854d8a574e1e3e21a2f259479b327569833186a1945c33e87b919a5762f45f694f805f3136ae33118cf6623b0c8de74eba9393ddf";
+    uint256 public constant INITIAL_STAKE_AMOUNT = 6000 ether;
+
     uint256 private constant BLS_PUBKEY_LENGTH = 48;
     uint256 private constant BLS_SIG_LENGTH = 96;
 
     address public constant DEAD_ADDRESS = address(0xdEaD);
     uint256 public constant LOCK_AMOUNT = 1 ether;
     uint256 public constant REDELEGATE_FEE_RATE_BASE = 100000; // 100%
-
-    uint256 public constant INIT_NUM_OF_ACTIVE_MINI_VALIDATORS = 21;
 
     uint256 private constant LOOK_BACK_LENGTH = 20;
     uint256 public constant VALIDATION_GRACE_BLOCKS = 10;
@@ -102,20 +107,27 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     error InvalidSignature();
     // @notice signature: 0x4e47846c
     error InvalidBlockNumber();
+    // @notice signature: 0xf35acd78
+    error NumOfMiniValidatorsReached();
+    // @notice signature: 0xb997f093
+    error DelegationNotAllowed();
 
     /*----------------- storage -----------------*/
     uint8 private _receiveFundStatus;
     uint256 public transferGasLimit;
 
     // mini validators set params
-    // uint256 public numOfMiniValidators;
     uint256 public maxNumOfMiniValidators;
-    uint256 public maxNumOfActiveMiniValidators;
+    uint256 public maxElectedMiniValidators;
+    // mini validators set update params
+    uint256 public initNumOfMiniValidators;
+    uint256 public numUpdateStartBlock;
+    uint256 public numUpdateInterval;
+    uint256 public numUpdateIncrement;
 
     // stake params
     uint256 public minSelfDelegationX1;
     uint256 public minDelegationX1Change;
-    uint256 public maxElectedMiniValidators;
     uint256 public unbondPeriod;
     uint256 public redelegateFeeRate;
     bool public isDelegationEnabled;
@@ -131,6 +143,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     // active mini validators operator address set
     address[] private _activeMiniValidators;
+    // initial mini validators operator address list
+    EnumerableSet.AddressSet private _initialMiniValidators;
     // mini validator operator address set
     EnumerableSet.AddressSet private _miniValidatorSet;
     // mini validator operator address => mini validator info
@@ -157,11 +171,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     // agent => validator operator address
     mapping(address => address) public agentToOperator;
-
-    // key is the `consensusAddress` of `Validator`,
-    // only whitelisted mini validators can be added to the active mini validator set
-    mapping(address => bool) public miniValidatorWhitelist;
-    uint256 public numOfWhitelistedMiniValidators;
 
     // block height => validation data
     mapping(uint256 => Validation) public validations;
@@ -198,6 +207,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         Description description;
         Commission commission;
         bool jailed;
+        bool locked;
         uint256 jailUntil;
         uint256 updateTime;
         // The agent can perform transactions on behalf of the operatorAddress in certain scenarios.
@@ -217,6 +227,13 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         uint64 rate; // the commission rate charged to delegators(10000 is 100%)
         uint64 maxRate; // maximum commission rate which validator can ever charge
         uint64 maxChangeRate; // maximum daily increase of the validator commission
+    }
+
+    struct MiniValidatorSetPackage {
+        uint8 packageType;
+        address[] consensusAddrs;
+        address[] operatorAddrs;
+        bytes[] voteAddrs;
     }
 
     enum SlashType {
@@ -261,6 +278,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     event ActiveMiniValidatorsUpdated();
     event MiniValidatorSkipped(address indexed operatorAddress, bool slashSuccess);
+    event MaxMiniValidatorsUpdated(uint256 newMaxMiniValidators);
+    event MiniValidatorLocked(address indexed operatorAddress);
 
     /*----------------- modifiers -----------------*/
     modifier miniValidatorExist(
@@ -285,43 +304,30 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      * @dev this function is invoked by Parlia consensus engine during the hard fork
      */
     function initialize() external initializer onlyCoinbase onlyZeroGasPrice {
+        _bootstrapInitialMiniValidatorSet();
+
         transferGasLimit = 5000;
-        minSelfDelegationX1 = 2_000 ether;
+        minSelfDelegationX1 = 100_000 ether;
         minDelegationX1Change = 1 ether;
-        maxElectedMiniValidators = 450;
-        unbondPeriod = 7 days;
+        unbondPeriod = 2 minutes;
         redelegateFeeRate = 2;
         isDelegationEnabled = false;
         downtimeSlashAmount = 0 ether;
         felonySlashAmount = 0 ether;
         misdemeanorSlashAmount = 0 ether;
-        downtimeJailTime = 1 hours;
-        felonyJailTime = 1 days;
+        downtimeJailTime = 2 minutes;
+        felonyJailTime = 3 minutes;
         misdemeanorJailTime = 1 hours;
         maxFelonyBetweenBreatheBlock = 2;
         isSlashingEnabled = false;
-
-        // numOfMiniValidators = 0;
-        maxNumOfMiniValidators = 512;
-        maxNumOfActiveMiniValidators = 450;
+        numUpdateStartBlock = 10_000_000;
+        numUpdateInterval = 1_000_000;
+        numUpdateIncrement = 5;
+        maxNumOfMiniValidators = 1_000;
+        initNumOfMiniValidators = _initialMiniValidators.length();
+        maxElectedMiniValidators = 200;
         // Different address will be set depending on the environment
-        __Protectable_init_unchained(0x08E68Ec70FA3b629784fDB28887e206ce8561E08);
-    }
-
-    /**
-     * @dev Reinitialize the contract after the hard fork
-     */
-    function reinitialize() external reinitializer(2) onlyCoinbase onlyZeroGasPrice {
-        for (uint256 i = 0; i < _miniValidatorSet.length(); i++) {
-            address operatorAddress = _miniValidatorSet.at(i);
-            MiniValidator storage valInfo = _miniValidators[operatorAddress];
-            // withdraw all rewards before redeploying credit contracts
-            IStakeCreditMini(valInfo.creditContract).withdrawReward();
-            // Zero out all credit contracts and jail all minivalidators for them to restake later
-            valInfo.creditContract = address(0x0);
-            valInfo.jailed = true;
-        }
-        numOfJailed += _miniValidatorSet.length();
+        __Protectable_init_unchained(0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394);
     }
 
     /*----------------- external functions -----------------*/
@@ -467,7 +473,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         Description calldata description
     ) external payable whenNotPaused notInBlackList {
         // basic check
+        if (_miniValidatorSet.length() >= getNumOfMiniValidators()) revert NumOfMiniValidatorsReached();
         if (_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorExisted();
+        if(_miniValidators[operatorAddress].creditContract != address(0)) revert MiniValidatorExisted();
         if (agentToOperator[operatorAddress] != address(0)) revert InvalidMiniValidator();
 
         if (consensusToOperator[consensusAddress] != address(0)) {
@@ -478,7 +486,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
 
         uint256 delegation = msg.value - LOCK_AMOUNT; // create validator need to lock 1 X1
-        if (delegation < minSelfDelegationX1) revert SelfDelegationNotEnough();
+        uint256 requiredDelegation = _initialMiniValidators.contains(operatorAddress) ? INITIAL_STAKE_AMOUNT : minSelfDelegationX1;
+        if (delegation < requiredDelegation) revert SelfDelegationNotEnough();
 
         if (consensusAddress == address(0)) revert InvalidConsensusAddress();
         if (
@@ -606,6 +615,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     ) external whenNotPaused notInBlackList miniValidatorExist(operatorAddress) {
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
         if (!valInfo.jailed) revert MiniValidatorNotJailed();
+        if (valInfo.locked) revert InvalidMiniValidator();
 
         if (IStakeCreditMini(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
             revert SelfDelegationNotEnough();
@@ -629,15 +639,11 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
 
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
-
-        // Deploy new credit contract if zero or just delegate otherwise
-        uint256 shares = 0;
-        if (valInfo.creditContract == address(0x0)) {
-            valInfo.creditContract = _deployStakeCredit(operatorAddress, valInfo.description.moniker);
-            shares = IStakeCreditMini(valInfo.creditContract).totalPooledX1();
-        } else {
-            shares = IStakeCreditMini(valInfo.creditContract).delegate{ value: x1Amount }(operatorAddress);
+        if (_initialMiniValidators.contains(operatorAddress)) {
+            revert DelegationNotAllowed();
         }
+
+        uint256 shares = IStakeCreditMini(valInfo.creditContract).delegate{ value: x1Amount }(operatorAddress);
         emit Delegated(operatorAddress, operatorAddress, shares, x1Amount);
     }
 
@@ -770,38 +776,13 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         IGovToken(GOV_TOKEN_ADDR).syncBatch(stakeCredits, account);
     }
 
-    /**
-     * @dev Add mini validators to the whitelist
-     */
-    function addToMiniValidatorWhitelist(address[] memory _consensusAddrs) public onlyOwner {
-        for (uint256 i; i < _consensusAddrs.length; ++i) {
-            if (!miniValidatorWhitelist[_consensusAddrs[i]]) {
-                numOfWhitelistedMiniValidators++;
-            }
-            miniValidatorWhitelist[_consensusAddrs[i]] = true;
-        }
-    }
-
-    /**
-     * @dev Remove mini validators from the whitelist
-     */
-    function removeFromMiniValidatorWhitelist(address[] memory _consensusAddrs) public onlyOwner {
-        for (uint256 i; i < _consensusAddrs.length; ++i) {
-            if (miniValidatorWhitelist[_consensusAddrs[i]]) {
-                numOfWhitelistedMiniValidators--;
-            }
-            miniValidatorWhitelist[_consensusAddrs[i]] = false;
-        }
-    }
-
     /*----------------- system functions -----------------*/
     /**
      * @dev Update mini validator set method.
      * It takes a slice of available validators to fit the maxElectedMiniValidators limit,
      * starting with miniValidatorIndex and length of maxElectedMiniValidators.
-     * It skips the non-whitelisted mini validators and wraps around the _miniValidatorSet.
      */
-    function updateMiniValidatorSet() public onlyCoinbase onlyZeroGasPrice {
+    function updateMiniValidatorSet() public onlyCoinbase onlyZeroGasPrice {if (block.number < 30) return;
         // delete the current active mini validator set
         delete _activeMiniValidators;
         uint256 validatorsCount = _miniValidatorSet.length();
@@ -817,8 +798,8 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             address operatorAddress = _miniValidatorSet.at(index);
             address consensusAddress = valInfo.consensusAddress;
 
-            // Skip not whitelisted or jailed mini validators
-            if (!miniValidatorWhitelist[consensusAddress] || valInfo.jailed) {
+            // Skip if not enough stake or jailed
+            if (!_checkMiniValidatorStake(operatorAddress) || valInfo.jailed) {
                 skipped++;
                 continue;
             }
@@ -840,31 +821,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
 
     /*----------------- View Functions -----------------*/
     /**
-     * @notice Return the vote address and consensus address of the mini validators in `currentMiniValidatorSet` that are not jailed
-     */
-    function getLivingMiniValidators() public view returns (address[] memory, bytes[] memory) {
-        uint256 n = _activeMiniValidators.length;
-        uint256 living = 0;
-        for (uint256 i = 0; i < n; ++i) {
-            if (!_miniValidators[_activeMiniValidators[i]].jailed) {
-                living++;
-            }
-        }
-        address[] memory consensusAddrs = new address[](living);
-        bytes[] memory voteAddrs = new bytes[](living);
-        living = 0;
-        for (uint256 i = 0; i < n; ++i) {
-            if (!_miniValidators[_activeMiniValidators[i]].jailed) {
-                MiniValidator storage miniValidator = _miniValidators[_activeMiniValidators[i]];
-                consensusAddrs[living] = miniValidator.consensusAddress;
-                voteAddrs[living] = miniValidator.voteAddress;
-                living++;
-            }
-        }
-        return (consensusAddrs, voteAddrs);
-    }
-
-    /**
      * @notice Return the current mini validator set
      * @return two arrays of operator and consensus addresses in the current mini validator set
      */
@@ -877,52 +833,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             consensusAddrs[i] = _miniValidators[operatorAddrs[i]].consensusAddress;
         }
         return (consensusAddrs, operatorAddrs);
-    }
-
-    /**
-     * @notice Return the vote address and consensus address of mini validators
-     */
-    function getActiveMiniValidators() external view returns (address[] memory, bytes[] memory) {
-        uint256 _maxNumOfActiveMiniValidators = maxNumOfActiveMiniValidators;
-        uint256 _numOfMiniValidators = _activeMiniValidators.length > 0 ? _activeMiniValidators.length : INIT_NUM_OF_ACTIVE_MINI_VALIDATORS;
-
-        (address[] memory miniValidators, bytes[] memory voteAddrs) = getLivingMiniValidators();
-        if (miniValidators.length <= _numOfMiniValidators) {
-            return (miniValidators, voteAddrs);
-        }
-
-        if ((miniValidators.length - _numOfMiniValidators) < _maxNumOfActiveMiniValidators) {
-            _maxNumOfActiveMiniValidators = miniValidators.length - _numOfMiniValidators;
-        }
-        uint256 epochDuration = IValidatorSet(VALIDATOR_CONTRACT_ADDR).EPOCH();
-        if (_maxNumOfActiveMiniValidators > 0) {
-            uint256 epochNumber = block.number / epochDuration;
-            Utils.shuffle(
-                miniValidators,
-                voteAddrs,
-                epochNumber,
-                _numOfMiniValidators - _maxNumOfActiveMiniValidators,
-                0,
-                _maxNumOfActiveMiniValidators,
-                _numOfMiniValidators
-            );
-            Utils.shuffle(
-                miniValidators,
-                voteAddrs,
-                epochNumber,
-                _numOfMiniValidators - _maxNumOfActiveMiniValidators,
-                _numOfMiniValidators - _maxNumOfActiveMiniValidators,
-                _maxNumOfActiveMiniValidators,
-                miniValidators.length - _numOfMiniValidators + _maxNumOfActiveMiniValidators
-            );
-        }
-        address[] memory miningValidators = new address[](_numOfMiniValidators);
-        bytes[] memory miningVoteAddrs = new bytes[](_numOfMiniValidators);
-        for (uint256 i; i < _numOfMiniValidators; ++i) {
-            miningValidators[i] = miniValidators[i];
-            miningVoteAddrs[i] = voteAddrs[i];
-        }
-        return (miningValidators, miningVoteAddrs);
     }
 
     /**
@@ -1063,9 +973,24 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             minDelegationX1Change = newminDelegationX1Change;
         } else if (key.compareStrings("maxElectedMiniValidators")) {
             if (value.length != 32) revert InvalidValue(key, value);
-            uint256 newMaxElectedMiniValidators = value.bytesToUint256(32);
-            if (newMaxElectedMiniValidators == 0 || newMaxElectedMiniValidators > 500) revert InvalidValue(key, value);
-            maxElectedMiniValidators = newMaxElectedMiniValidators;
+            uint256 newmaxNumOfActiveMiniValidators = value.bytesToUint256(32);
+            if (newmaxNumOfActiveMiniValidators == 0 || newmaxNumOfActiveMiniValidators > 500) revert InvalidValue(key, value);
+            maxElectedMiniValidators = newmaxNumOfActiveMiniValidators;
+        } else if (key.compareStrings("numUpdateStartBlock")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            uint256 newnumUpdateStartBlock = value.bytesToUint256(32);
+            if (newnumUpdateStartBlock < 1_000) revert InvalidValue(key, value);
+            numUpdateStartBlock = newnumUpdateStartBlock;
+        } else if (key.compareStrings("numUpdateInterval")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            uint256 newnumUpdateInterval = value.bytesToUint256(32);
+            if (newnumUpdateInterval < 1_000) revert InvalidValue(key, value);
+            numUpdateInterval = newnumUpdateInterval;
+        } else if (key.compareStrings("numUpdateIncrement")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            uint256 newnumUpdateIncrement = value.bytesToUint256(32);
+            if (newnumUpdateIncrement > 50) revert InvalidValue(key, value);
+            numUpdateIncrement = newnumUpdateIncrement;
         } else if (key.compareStrings("unbondPeriod")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newUnbondPeriod = value.bytesToUint256(32);
@@ -1130,15 +1055,10 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             address newStakeHubProtector = value.bytesToAddress(20);
             if (newStakeHubProtector == address(0)) revert InvalidValue(key, value);
             _setProtector(newStakeHubProtector);
-        } else if (key.compareStrings("maxNumOfActiveMiniValidators")) {
-            if (value.length != 32) revert InvalidValue(key, value);
-            uint256 newMaxNumOfActiveMiniValidators = value.bytesToUint256(32);
-            if (newMaxNumOfActiveMiniValidators == 0 || newMaxNumOfActiveMiniValidators > maxNumOfMiniValidators) revert InvalidValue(key, value);
-            maxNumOfActiveMiniValidators = newMaxNumOfActiveMiniValidators;
         } else if (key.compareStrings("maxNumOfMiniValidators")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newMaxNumOfMiniValidators = value.bytesToUint256(32);
-            if (newMaxNumOfMiniValidators == 0 || newMaxNumOfMiniValidators < maxNumOfActiveMiniValidators) revert InvalidValue(key, value);
+            if (newMaxNumOfMiniValidators == 0 || newMaxNumOfMiniValidators < maxElectedMiniValidators) revert InvalidValue(key, value);
             maxNumOfMiniValidators = newMaxNumOfMiniValidators;
         } else {
             revert UnknownParam(key, value);
@@ -1165,6 +1085,24 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     function getMiniValidatorStaked(address operatorAddress) external view returns (uint256) {
         if (!_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorNotExisted();
         return IStakeCreditMini(_miniValidators[operatorAddress].creditContract).totalPooledX1();
+    }
+
+    /**
+     * @notice get the total number of mini validators
+     *
+     * @return the total number of mini validators
+     */
+    function getMiniValidatorsCount() external view returns (uint256) {
+        return _miniValidatorSet.length();
+    }
+
+    /**
+     * @notice get the total number of active mini validators
+     *
+     * @return the total number of active mini validators
+     */
+    function getElectedMiniValidatorsCount() external view returns (uint256) {
+        return _activeMiniValidators.length;
     }
 
     /**
@@ -1259,6 +1197,17 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     /**
      * @param operatorAddress the operator address of the mini validator
      *
+     * @return whether the mini validator is locked
+     */
+    function isMiniValidatorLocked(
+        address operatorAddress
+    ) external view returns (bool) {
+        return _miniValidators[operatorAddress].locked;
+    }
+
+    /**
+     * @param operatorAddress the operator address of the mini validator
+     *
      * @return the last validation height of the mini validator
      */
     function getMiniValidatorLastValidationHeight(
@@ -1312,51 +1261,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     }
 
     /**
-     * @dev this function will be used by Parlia consensus engine.
-     *
-     * @notice get the election info of a mini validator
-     *
-     * @param offset the offset of the query
-     * @param limit the limit of the query
-     *
-     * @return consensusAddrs the consensus addresses of the mini validators
-     * @return votingPowers the voting powers of the mini validators. The voting power will be 0 if the mini validator is jailed.
-     * @return voteAddrs the vote addresses of the mini validators
-     * @return totalLength the total number of mini validators
-     */
-    function getMiniValidatorElectionInfo(
-        uint256 offset,
-        uint256 limit
-    )
-        external
-        view
-        returns (
-            address[] memory consensusAddrs,
-            uint256[] memory votingPowers,
-            bytes[] memory voteAddrs,
-            uint256 totalLength
-        )
-    {
-        totalLength = _miniValidatorSet.length();
-        if (offset >= totalLength) {
-            return (consensusAddrs, votingPowers, voteAddrs, totalLength);
-        }
-
-        limit = limit == 0 ? totalLength : limit;
-        uint256 count = (totalLength - offset) > limit ? limit : (totalLength - offset);
-        consensusAddrs = new address[](count);
-        votingPowers = new uint256[](count);
-        voteAddrs = new bytes[](count);
-        for (uint256 i; i < count; ++i) {
-            address operatorAddress = _miniValidatorSet.at(offset + i);
-            MiniValidator memory valInfo = _miniValidators[operatorAddress];
-            consensusAddrs[i] = valInfo.consensusAddress;
-            votingPowers[i] = valInfo.jailed ? 0 : IStakeCreditMini(valInfo.creditContract).totalPooledX1();
-            voteAddrs[i] = valInfo.voteAddress;
-        }
-    }
-
-    /**
      * @notice Get skipped validations in the block heights range
      *
      * @param from start block height
@@ -1397,7 +1301,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         for (uint256 i = lastValidationHeight; i > 0 && j < numOfBackupValidators; i--) {
             MiniValidator memory valInfo = _miniValidators[validations[i].miniValidator];
             // skip the mini validator if validation was skipped or if he is jailed
-            if (isValidationSkipped(i) || valInfo.jailed) {
+            if (isValidationSkipped(i) || valInfo.jailed || valInfo.locked) {
                 continue;
             }
             // skip the mini validator if his vote address iz zero
@@ -1491,12 +1395,16 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         address operatorAddress
     ) internal {
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
-        if (valInfo.jailed) {
+        if (valInfo.locked) {
             return;
         }
-        if (IStakeCreditMini(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
-            _jailMiniValidator(valInfo, block.timestamp + downtimeJailTime);
-            _felony(valInfo.consensusAddress);
+        bool isInitialValidator = _initialMiniValidators.contains(operatorAddress);
+        uint256 requiredDelegation = isInitialValidator ? INITIAL_STAKE_AMOUNT : minSelfDelegationX1;
+        if (IStakeCreditMini(valInfo.creditContract).getPooledX1(operatorAddress) < requiredDelegation) {
+            valInfo.locked = true;
+            valInfo.jailed = true;
+            _miniValidatorSet.remove(operatorAddress);
+            emit MiniValidatorLocked(operatorAddress);
         }
     }
 
@@ -1534,7 +1442,9 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         }
     }
 
-    function _claim(address operatorAddress, uint256 requestNumber) internal miniValidatorExist(operatorAddress) {
+    function _claim(address operatorAddress, uint256 requestNumber) internal {
+        MiniValidator storage valInfo = _miniValidators[operatorAddress];
+        if (!_miniValidatorSet.contains(operatorAddress) && !valInfo.locked) revert MiniValidatorNotExisted();
         uint256 stakeAmount = IStakeCreditMini(_miniValidators[operatorAddress].creditContract).claim(msg.sender, requestNumber);
         emit Claimed(operatorAddress, msg.sender, stakeAmount);
     }
@@ -1545,5 +1455,60 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         }
 
         return msg.sender;
+    }
+
+    // Compute the current allowed number of mini validators
+    function getNumOfMiniValidators() public view returns (uint256) {
+        // If the current block number is before the update start block, return
+        if (block.number < numUpdateStartBlock) return initNumOfMiniValidators;
+        // Calculate the current number of mini validators
+        uint256 increments = (block.number - numUpdateStartBlock) / numUpdateInterval;
+        uint256 currentNumOfMiniValidators = initNumOfMiniValidators + increments * numUpdateIncrement;
+        return (currentNumOfMiniValidators >= maxNumOfMiniValidators) ? maxNumOfMiniValidators : currentNumOfMiniValidators;
+    }
+
+    // Get the number of initial mini validators
+    function getNumOfInitialMiniValidators() public view returns (uint256) {
+        return _initialMiniValidators.length();
+    }
+
+    function getInitialMiniValidators(uint256 offset, uint256 limit) public view returns (address[] memory operatorAddrs, uint256 totalLength) {
+        totalLength = _initialMiniValidators.length();
+        if (offset >= totalLength) {
+            return (operatorAddrs, totalLength);
+        }
+
+        limit = limit == 0 ? totalLength : limit;
+        uint256 count = (totalLength - offset) > limit ? limit : (totalLength - offset);
+        operatorAddrs = new address[](count);
+        for (uint256 i; i < count; ++i) {
+            operatorAddrs[i] = _initialMiniValidators.at(offset + i);
+        }
+    }
+
+    // Check if the mini validator is an initial mini validator
+    function isInitialMiniValidator(address operatorAddress) public view returns (bool) {
+        return _initialMiniValidators.contains(operatorAddress);
+    }
+
+    // Check if the mini validator has enough stake to be elected
+    function _checkMiniValidatorStake(address operatorAddress) internal view returns (bool) {
+        MiniValidator storage valInfo = _miniValidators[operatorAddress];
+        uint256 stakeAmount = IStakeCreditMini(valInfo.creditContract).getPooledX1(operatorAddress);
+        // Must have INITIAL_STAKE_AMOUNT for initial mini validators
+        if (_initialMiniValidators.contains(operatorAddress)) {
+            return stakeAmount >= INITIAL_STAKE_AMOUNT;
+        }
+        // For new mini validators, must have minSelfDelegationX1
+        return stakeAmount >= minSelfDelegationX1;
+    }
+
+    // Create initial mini validators
+    function _bootstrapInitialMiniValidatorSet() internal {
+        RLPDecode.Iterator memory iter = INIT_MINIVALIDATORSET_BYTES.toRLPItem().iterator();
+        while (iter.hasNext()) {
+            address operatorAddress = iter.next().toAddress();
+            _initialMiniValidators.add(operatorAddress);
+        }
     }
 }

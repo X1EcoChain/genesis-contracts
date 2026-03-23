@@ -311,8 +311,8 @@ contract StakeCreditMini is SystemV2, Initializable, ReentrancyGuardUpgradeable,
         uint256 initAmount
     ) internal onlyInitializing {
         // check before mint
-        uint256 toLock = initAmount == 0 ? 0 : IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).LOCK_AMOUNT();
-        if (initAmount < toLock || validator == address(0) || totalSupply() != 0) {
+        uint256 toLock = IMiniValidators(MINI_VALIDATOR_CONTRACT_ADDR).LOCK_AMOUNT();
+        if (initAmount <= toLock || validator == address(0) || totalSupply() != 0) {
             revert WrongInitContext();
         }
 

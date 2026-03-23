@@ -31,6 +31,19 @@
   },
   {
     "type": "function",
+    "name": "INITIAL_STAKE_AMOUNT",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "INIT_MAX_NUMBER_NODE_ID",
     "inputs": [],
     "outputs": [
@@ -492,6 +505,19 @@
   },
   {
     "type": "function",
+    "name": "getNumOfValidators",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "getProtector",
     "inputs": [],
     "outputs": [
@@ -827,10 +853,36 @@
   },
   {
     "type": "function",
+    "name": "initNumOfValidators",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "initialize",
     "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "initializeTimestamp",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -849,6 +901,25 @@
     "type": "function",
     "name": "isPaused",
     "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isValidatorLocked",
+    "inputs": [
+      {
+        "name": "operatorAddress",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
     "outputs": [
       {
         "name": "",
@@ -912,6 +983,19 @@
   },
   {
     "type": "function",
+    "name": "maxNumOfValidators",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "minDelegationX1Change",
     "inputs": [],
     "outputs": [
@@ -939,6 +1023,45 @@
   {
     "type": "function",
     "name": "numOfJailed",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "numUpdateIncrement",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "numUpdateInterval",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "numUpdateStartBlock",
     "inputs": [],
     "outputs": [
       {
@@ -1704,6 +1827,19 @@
   },
   {
     "type": "event",
+    "name": "ValidatorLocked",
+    "inputs": [
+      {
+        "name": "operatorAddress",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "ValidatorSlashed",
     "inputs": [
       {
@@ -1783,6 +1919,11 @@
   {
     "type": "error",
     "name": "DelegationAmountTooSmall",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "DelegationNotAllowed",
     "inputs": []
   },
   {
@@ -1898,11 +2039,6 @@
   },
   {
     "type": "error",
-    "name": "OnlyOwner",
-    "inputs": []
-  },
-  {
-    "type": "error",
     "name": "OnlyProtector",
     "inputs": []
   },
@@ -1976,6 +2112,11 @@
   {
     "type": "error",
     "name": "ValidatorNotJailed",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ValidatorSetFull",
     "inputs": []
   },
   {

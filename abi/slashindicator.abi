@@ -131,19 +131,6 @@
   },
   {
     "type": "function",
-    "name": "OWNER_ADDR",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "SLASH_CONTRACT_ADDR",
     "inputs": [],
     "outputs": [

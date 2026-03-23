@@ -213,19 +213,6 @@
   },
   {
     "type": "function",
-    "name": "OWNER_ADDR",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "SLASH_CONTRACT_ADDR",
     "inputs": [],
     "outputs": [
@@ -314,19 +301,6 @@
       }
     ],
     "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "addToValidatorWhitelist",
-    "inputs": [
-      {
-        "name": "_consensusAddrs",
-        "type": "address[]",
-        "internalType": "address[]"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -985,19 +959,6 @@
   },
   {
     "type": "function",
-    "name": "numOfWhitelistedValidators",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "previousBalanceOfSystemReward",
     "inputs": [],
     "outputs": [
@@ -1040,19 +1001,6 @@
       }
     ],
     "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "removeFromValidatorWhitelist",
-    "inputs": [
-      {
-        "name": "_consensusAddrs",
-        "type": "address[]",
-        "internalType": "address[]"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1179,25 +1127,6 @@
         "name": "voteAddress",
         "type": "bytes",
         "internalType": "bytes"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "validatorWhitelist",
-    "inputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
       }
     ],
     "stateMutability": "view"

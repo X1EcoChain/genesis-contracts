@@ -24,6 +24,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     address public constant DEAD_ADDRESS = address(0xdEaD);
     uint256 public constant LOCK_AMOUNT = 1 ether;
     uint256 public constant REDELEGATE_FEE_RATE_BASE = 100000; // 100%
+    uint256 public constant INITIAL_STAKE_AMOUNT = 100_000 ether;
 
     uint256 public constant BREATHE_BLOCK_INTERVAL = 20 minutes;
 
@@ -92,10 +93,15 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     error ExceedsMaxNodeIDs();
     // @notice signature: 0x440bc78e
     error DuplicateNodeID();
+    // @notice signature: 0xc688eb70
+    error ValidatorSetFull();
+    // @notice signature: 0xb997f093
+    error DelegationNotAllowed();
 
     /*----------------- storage -----------------*/
     uint8 private _receiveFundStatus;
     uint256 public transferGasLimit;
+    uint256 public initializeTimestamp;
 
     // stake params
     uint256 public minSelfDelegationX1;
@@ -104,6 +110,14 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     uint256 public unbondPeriod;
     uint256 public redelegateFeeRate;
     bool    public isDelegationEnabled;
+
+    // validator set params
+    uint256 public maxNumOfValidators;
+    uint256 public initNumOfValidators;
+    // validator set size update params
+    uint256 public numUpdateStartBlock;
+    uint256 public numUpdateInterval;
+    uint256 public numUpdateIncrement;
 
     // slash params
     uint256 public downtimeSlashAmount;
@@ -176,6 +190,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         Description description;
         Commission commission;
         bool jailed;
+        bool locked;
         uint256 jailUntil;
         uint256 updateTime;
         // The agent can perform transactions on behalf of the operatorAddress in certain scenarios.
@@ -243,6 +258,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         address indexed operatorAddress, address indexed delegator, uint256 x1Amount, StakeMigrationRespCode respCode
     ); // @dev deprecated
     event UnexpectedPackage(uint8 channelId, bytes msgBytes); // @dev deprecated
+    event ValidatorLocked(address indexed operatorAddress);
 
     /*----------------- modifiers -----------------*/
     modifier validatorExist(
@@ -268,7 +284,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function initialize() external initializer onlyCoinbase onlyZeroGasPrice {
         transferGasLimit = 5000;
-        minSelfDelegationX1 = 2_000 ether;
+        minSelfDelegationX1 = 250_000 ether;
         minDelegationX1Change = 1 ether;
         maxElectedValidators = 25;
         unbondPeriod = 7 days;
@@ -279,6 +295,13 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         downtimeJailTime = 1 hours;
         felonyJailTime = 1 days;
         maxFelonyBetweenBreatheBlock = 2;
+
+        maxNumOfValidators = 100;
+        numUpdateStartBlock = 10_000_000;
+        numUpdateInterval = 10_000_000;
+        numUpdateIncrement = 1;
+        initNumOfValidators = 3;
+        initializeTimestamp = block.timestamp;
         // Different address will be set depending on the environment
         __Protectable_init_unchained(0x08E68Ec70FA3b629784fDB28887e206ce8561E08);
     }
@@ -325,8 +348,10 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         Description calldata description
     ) external payable whenNotPaused notInBlackList {
         // basic check
+        if (_validatorSet.length() >= getNumOfValidators()) revert ValidatorSetFull();
         address operatorAddress = msg.sender;
         if (_validatorSet.contains(operatorAddress)) revert ValidatorExisted();
+        if(_validators[operatorAddress].creditContract != address(0)) revert ValidatorExisted();
         if (agentToOperator[operatorAddress] != address(0)) revert InvalidValidator();
 
         if (consensusToOperator[consensusAddress] != address(0)) {
@@ -338,8 +363,9 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         bytes32 monikerHash = keccak256(abi.encodePacked(description.moniker));
         if (_monikerSet[monikerHash]) revert DuplicateMoniker();
 
+        bool isInitialValidator = _validatorSet.length() < initNumOfValidators;
         uint256 delegation = msg.value - LOCK_AMOUNT; // create validator need to lock 1 X1
-        if (delegation < minSelfDelegationX1) revert SelfDelegationNotEnough();
+        if (delegation < (isInitialValidator ? INITIAL_STAKE_AMOUNT : minSelfDelegationX1)) revert SelfDelegationNotEnough();
 
         if (consensusAddress == address(0)) revert InvalidConsensusAddress();
         if (
@@ -348,7 +374,11 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         ) revert InvalidCommission();
         if (!_checkMoniker(description.moniker)) revert InvalidMoniker();
         // proof-of-possession verify
-        if (!_checkVoteAddress(operatorAddress, voteAddress, blsProof)) revert InvalidVoteAddress();
+        if (!isInitialValidator) {
+            if (!_checkVoteAddress(operatorAddress, voteAddress, blsProof)) revert InvalidVoteAddress();
+        } else {
+            if (!IValidatorSet(VALIDATOR_CONTRACT_ADDR).isCurrentValidator(operatorAddress)) revert InvalidValidator();
+        }
 
         // deploy stake credit proxy contract
         address creditContract = _deployStakeCredit(operatorAddress, description.moniker);
@@ -471,6 +501,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     ) external whenNotPaused notInBlackList validatorExist(operatorAddress) {
         Validator storage valInfo = _validators[operatorAddress];
         if (!valInfo.jailed) revert ValidatorNotJailed();
+        if (valInfo.locked) revert InvalidValidator();
 
         if (IStakeCredit(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
             revert SelfDelegationNotEnough();
@@ -496,6 +527,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         address delegator = msg.sender;
         Validator memory valInfo = _validators[operatorAddress];
         if ((!isDelegationEnabled || valInfo.jailed) && delegator != operatorAddress) revert OnlySelfDelegation();
+        if (_isInitialValidator(valInfo.createdTime)) revert DelegationNotAllowed();
 
         uint256 shares = IStakeCredit(valInfo.creditContract).delegate{ value: x1Amount }(delegator);
         emit Delegated(operatorAddress, delegator, shares, x1Amount);
@@ -819,6 +851,26 @@ contract StakeHub is SystemV2, Initializable, Protectable {
             uint256 newMaxNodeIDs = value.bytesToUint256(32);
             if (newMaxNodeIDs == 0) revert InvalidValue(key, value);
             maxNodeIDs = newMaxNodeIDs;
+        } else if (key.compareStrings("maxNumOfValidators")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            uint256 newMaxNumOfValidators = value.bytesToUint256(32);
+            if (newMaxNumOfValidators == 0) revert InvalidValue(key, value);
+            maxNumOfValidators = newMaxNumOfValidators;
+        } else if (key.compareStrings("numUpdateStartBlock")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            uint256 newnumUpdateStartBlock = value.bytesToUint256(32);
+            if (newnumUpdateStartBlock < 10_000) revert InvalidValue(key, value);
+            numUpdateStartBlock = newnumUpdateStartBlock;
+        } else if (key.compareStrings("numUpdateInterval")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            uint256 newnumUpdateInterval = value.bytesToUint256(32);
+            if (newnumUpdateInterval < 10_000) revert InvalidValue(key, value);
+            numUpdateInterval = newnumUpdateInterval;
+        } else if (key.compareStrings("numUpdateIncrement")) {
+            if (value.length != 32) revert InvalidValue(key, value);
+            uint256 newnumUpdateIncrement = value.bytesToUint256(32);
+            if (newnumUpdateIncrement > 10) revert InvalidValue(key, value);
+            numUpdateIncrement = newnumUpdateIncrement;
         } else {
             revert UnknownParam(key, value);
         }
@@ -940,6 +992,17 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     /**
      * @param operatorAddress the operator address of the validator
      *
+     * @return whether the validator is locked
+     */
+    function isValidatorLocked(
+        address operatorAddress
+    ) external view returns (bool) {
+        return _validators[operatorAddress].locked;
+    }
+
+    /**
+     * @param operatorAddress the operator address of the validator
+     *
      * @return the description of a validator
      */
     function getValidatorDescription(
@@ -1024,6 +1087,13 @@ contract StakeHub is SystemV2, Initializable, Protectable {
             votingPowers[i] = valInfo.jailed ? 0 : IStakeCredit(valInfo.creditContract).totalPooledX1();
             voteAddrs[i] = valInfo.voteAddress;
         }
+    }
+
+    // Compute the current allowed number of validators
+    function getNumOfValidators() public view returns (uint256) {
+        if (block.number < numUpdateStartBlock) return initNumOfValidators;
+        uint256 currentNumOfValidators = initNumOfValidators + (block.number - numUpdateStartBlock) / numUpdateInterval;
+        return (currentNumOfValidators >= maxNumOfValidators) ? maxNumOfValidators : currentNumOfValidators;
     }
 
     /**
@@ -1210,16 +1280,25 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         return creditProxy;
     }
 
+    // Check if the validator is an initial validator, i.e. created before the first breathe block
+    function _isInitialValidator(uint256 createdTime) internal view returns (bool) {
+        return createdTime < initializeTimestamp + BREATHE_BLOCK_INTERVAL;
+    }
+
     function _checkValidatorSelfDelegation(
         address operatorAddress
     ) internal {
         Validator storage valInfo = _validators[operatorAddress];
-        if (valInfo.jailed) {
+        if (valInfo.locked) {
             return;
         }
-        if (IStakeCredit(valInfo.creditContract).getPooledX1(operatorAddress) < minSelfDelegationX1) {
-            _jailValidator(valInfo, block.timestamp + downtimeJailTime);
-            IValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(valInfo.consensusAddress);
+        bool isInitialValidator = _isInitialValidator(valInfo.createdTime);
+        uint256 requiredDelegation = isInitialValidator ? INITIAL_STAKE_AMOUNT : minSelfDelegationX1;
+        if (IStakeCredit(valInfo.creditContract).getPooledX1(operatorAddress) < requiredDelegation) {
+            _validatorSet.remove(operatorAddress);
+            valInfo.locked = true;
+            valInfo.jailed = true;
+            emit ValidatorLocked(operatorAddress);
         }
     }
 
@@ -1257,7 +1336,9 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         }
     }
 
-    function _claim(address operatorAddress, uint256 requestNumber) internal validatorExist(operatorAddress) {
+    function _claim(address operatorAddress, uint256 requestNumber) internal {
+        Validator storage valInfo = _validators[operatorAddress];
+        if (!_validatorSet.contains(operatorAddress) && !valInfo.locked) revert ValidatorNotExisted();
         uint256 x1Amount = IStakeCredit(_validators[operatorAddress].creditContract).claim(msg.sender, requestNumber);
         emit Claimed(operatorAddress, msg.sender, x1Amount);
     }

@@ -32,7 +32,7 @@ contract GovernorTest is Deployer {
 
     function testDelegateVote() public {
         address delegator = _getNextUserAddress();
-        (address validator,, address credit,) = _createValidator(2000 ether);
+        (address validator,, address credit,) = _createValidator(250_000 ether);
         vm.startPrank(delegator);
 
         // success case
@@ -58,7 +58,7 @@ contract GovernorTest is Deployer {
 
     function testProposeErrorCase() public {
         address delegator = _getNextUserAddress();
-        (address validator,, address credit,) = _createValidator(2000 ether);
+        (address validator,, address credit,) = _createValidator(250_000 ether);
         vm.startPrank(delegator);
         assert(governor.proposeStarted());
         vm.deal(delegator, 20_000_000 ether);
@@ -124,7 +124,7 @@ contract GovernorTest is Deployer {
 
     function testProposalNotApproved() public {
         address delegator = _getNextUserAddress();
-        (address validator,,,) = _createValidator(2000 ether);
+        (address validator,,,) = _createValidator(250_000 ether);
         vm.startPrank(delegator);
         assert(governor.proposeStarted());
         vm.deal(delegator, 20_000_000 ether);
@@ -182,7 +182,7 @@ contract GovernorTest is Deployer {
 
     function testProposalQuorumNotReached() public {
         address delegator = _getNextUserAddress();
-        (address validator,,,) = _createValidator(2000 ether);
+        (address validator,,,) = _createValidator(250_000 ether);
         vm.startPrank(delegator);
         assert(governor.proposeStarted());
         vm.deal(delegator, 20_000_000 ether);
@@ -248,7 +248,7 @@ contract GovernorTest is Deployer {
 
     function testProposeQuorumReached() public {
         address delegator = _getNextUserAddress();
-        (address validator,, address credit,) = _createValidator(2000 ether);
+        (address validator,, address credit,) = _createValidator(250_000 ether);
         vm.startPrank(delegator);
         assert(governor.proposeStarted());
 
@@ -326,7 +326,7 @@ contract GovernorTest is Deployer {
 
     function testPropose() public {
         address delegator = _getNextUserAddress();
-        (address validator,, address credit,) = _createValidator(2000 ether);
+        (address validator,, address credit,) = _createValidator(250_000 ether);
         vm.startPrank(delegator);
         assert(governor.proposeStarted());
 
@@ -403,7 +403,7 @@ contract GovernorTest is Deployer {
 
     function testUndelegate() public {
         address delegator = _getNextUserAddress();
-        (address validator,, address credit,) = _createValidator(2000 ether);
+        (address validator,, address credit,) = _createValidator(250_000 ether);
         vm.startPrank(delegator);
 
         uint256 x1Amount = 100 ether;

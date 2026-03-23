@@ -756,11 +756,6 @@
   },
   {
     "type": "error",
-    "name": "OnlyOwner",
-    "inputs": []
-  },
-  {
-    "type": "error",
     "name": "OnlySystemContract",
     "inputs": [
       {

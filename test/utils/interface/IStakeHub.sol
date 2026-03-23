@@ -22,15 +22,21 @@ interface StakeHub {
     error AlreadySlashed();
     error ConsensusAddressExpired();
     error DelegationAmountTooSmall();
+    error DelegationNotAllowed();
     error DuplicateConsensusAddress();
     error DuplicateMoniker();
+    error DuplicateNodeID();
     error DuplicateVoteAddress();
+    error ExceedsMaxNodeIDs();
     error InBlackList();
+    error InvalidAgent();
     error InvalidCommission();
     error InvalidConsensusAddress();
     error InvalidMoniker();
+    error InvalidNodeID();
     error InvalidRequest();
     error InvalidSynPackage();
+    error InvalidValidator();
     error InvalidValue(string key, bytes value);
     error InvalidVoteAddress();
     error JailTimeNotExpired();
@@ -49,11 +55,11 @@ interface StakeHub {
     error ValidatorExisted();
     error ValidatorNotExisted();
     error ValidatorNotJailed();
+    error ValidatorSetFull();
     error VoteAddressExpired();
     error ZeroShares();
-    error InvalidAgent();
-    error InvalidValidator();
 
+    event AgentChanged(address indexed operatorAddress, address indexed oldAgent, address indexed newAgent);
     event BlackListed(address indexed target);
     event Claimed(address indexed operatorAddress, address indexed delegator, uint256 x1Amount);
     event CommissionRateEdited(address indexed operatorAddress, uint64 newCommissionRate);
@@ -65,6 +71,8 @@ interface StakeHub {
         address indexed operatorAddress, address indexed delegator, uint256 x1Amount, StakeMigrationRespCode respCode
     );
     event MigrateSuccess(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
+    event NodeIDAdded(address indexed validator, bytes32 nodeID);
+    event NodeIDRemoved(address indexed validator, bytes32 nodeID);
     event ParamChange(string key, bytes value);
     event Paused();
     event ProtectorChanged(address indexed oldProtector, address indexed newProtector);
@@ -91,24 +99,24 @@ interface StakeHub {
     );
     event ValidatorEmptyJailed(address indexed operatorAddress);
     event ValidatorJailed(address indexed operatorAddress);
+    event ValidatorLocked(address indexed operatorAddress);
     event ValidatorSlashed(
         address indexed operatorAddress, uint256 jailUntil, uint256 slashAmount, SlashType slashType
     );
     event ValidatorUnjailed(address indexed operatorAddress);
     event VoteAddressEdited(address indexed operatorAddress, bytes newVoteAddress);
-    event AgentChanged(address indexed operatorAddress, address indexed oldAgent, address indexed newAgent);
-    event NodeIDAdded(address indexed validator, bytes32 nodeID);
-    event NodeIDRemoved(address indexed validator, bytes32 nodeID);
 
     receive() external payable;
 
-    function BC_FUSION_CHANNELID() external view returns (uint8);
     function BREATHE_BLOCK_INTERVAL() external view returns (uint256);
     function DEAD_ADDRESS() external view returns (address);
+    function INITIAL_STAKE_AMOUNT() external view returns (uint256);
+    function INIT_MAX_NUMBER_NODE_ID() external view returns (uint256);
     function LOCK_AMOUNT() external view returns (uint256);
     function REDELEGATE_FEE_RATE_BASE() external view returns (uint256);
-    function STAKING_CHANNELID() external view returns (uint8);
+    function addNodeIDs(bytes32[] memory nodeIDs) external;
     function addToBlackList(address account) external;
+    function agentToOperator(address) external view returns (address);
     function blackList(address) external view returns (bool);
     function claim(address operatorAddress, uint256 requestNumber) external;
     function claimBatch(address[] memory operatorAddresses, uint256[] memory requestNumbers) external;
@@ -133,6 +141,13 @@ interface StakeHub {
     function editVoteAddress(bytes memory newVoteAddress, bytes memory blsProof) external;
     function felonyJailTime() external view returns (uint256);
     function felonySlashAmount() external view returns (uint256);
+    function getNodeIDs(address[] memory validatorsToQuery)
+        external
+        view
+        returns (address[] memory consensusAddresses, bytes32[][] memory nodeIDsList);
+    function getNumOfValidators() external view returns (uint256);
+    function getProtector() external view returns (address);
+    function getValidatorAgent(address operatorAddress) external view returns (address);
     function getValidatorBasicInfo(address operatorAddress)
         external
         view
@@ -141,10 +156,7 @@ interface StakeHub {
     function getValidatorConsensusAddress(address operatorAddress) external view returns (address consensusAddress);
     function getValidatorCreditContract(address operatorAddress) external view returns (address creditContract);
     function getValidatorDescription(address operatorAddress) external view returns (Description memory);
-    function getValidatorElectionInfo(
-        uint256 offset,
-        uint256 limit
-    )
+    function getValidatorElectionInfo(uint256 offset, uint256 limit)
         external
         view
         returns (
@@ -155,42 +167,42 @@ interface StakeHub {
         );
     function getValidatorRewardRecord(address operatorAddress, uint256 index) external view returns (uint256);
     function getValidatorTotalPooledX1Record(address operatorAddress, uint256 index) external view returns (uint256);
+    function getValidatorUpdateTime(address operatorAddress) external view returns (uint256);
     function getValidatorVoteAddress(address operatorAddress) external view returns (bytes memory voteAddress);
-    function getValidators(
-        uint256 offset,
-        uint256 limit
-    ) external view returns (address[] memory operatorAddrs, address[] memory creditAddrs, uint256 totalLength);
-    function handleAckPackage(uint8 channelId, bytes memory msgBytes) external;
-    function handleFailAckPackage(uint8 channelId, bytes memory msgBytes) external;
-    function handleSynPackage(uint8, bytes memory msgBytes) external returns (bytes memory);
+    function getValidators(uint256 offset, uint256 limit)
+        external
+        view
+        returns (address[] memory operatorAddrs, address[] memory creditAddrs, uint256 totalLength);
+    function initNumOfValidators() external view returns (uint256);
     function initialize() external;
+    function initializeTimestamp() external view returns (uint256);
+    function isDelegationEnabled() external view returns (bool);
     function isPaused() external view returns (bool);
+    function isValidatorLocked(address operatorAddress) external view returns (bool);
     function maliciousVoteSlash(bytes memory voteAddress) external;
     function maxElectedValidators() external view returns (uint256);
     function maxFelonyBetweenBreatheBlock() external view returns (uint256);
+    function maxNodeIDs() external view returns (uint256);
+    function maxNumOfValidators() external view returns (uint256);
     function minDelegationX1Change() external view returns (uint256);
     function minSelfDelegationX1() external view returns (uint256);
     function numOfJailed() external view returns (uint256);
+    function numUpdateIncrement() external view returns (uint256);
+    function numUpdateInterval() external view returns (uint256);
+    function numUpdateStartBlock() external view returns (uint256);
     function pause() external;
     function redelegate(address srcValidator, address dstValidator, uint256 shares, bool delegateVotePower) external;
     function redelegateFeeRate() external view returns (uint256);
     function removeFromBlackList(address account) external;
+    function removeNodeIDs(bytes32[] memory targetNodeIDs) external;
     function resume() external;
     function syncGovToken(address[] memory operatorAddresses, address account) external;
     function transferGasLimit() external view returns (uint256);
     function unbondPeriod() external view returns (uint256);
     function undelegate(address operatorAddress, uint256 shares) external;
     function unjail(address operatorAddress) external;
+    function updateAgent(address newAgent) external;
     function updateParam(string memory key, bytes memory value) external;
     function voteExpiration(bytes memory) external view returns (uint256);
     function voteToOperator(bytes memory) external view returns (address);
-
-    function agentToOperator(address) external view returns (address);
-    function updateAgent(address newAgent) external;
-
-    // NodeID management functions
-    function addNodeIDs(bytes32[] calldata newNodeIDs) external;
-    function removeNodeIDs(bytes32[] calldata targetNodeIDs) external;
-    function getNodeIDs(address[] calldata validatorsToQuery) external view returns (address[] memory consensusAddresses, bytes32[][] memory nodeIDsList);
-    function maxNodeIDs() external view returns (uint256);
 }

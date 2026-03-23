@@ -18,13 +18,26 @@
     },
     {
         "type": "function",
-        "name": "INIT_NUM_OF_ACTIVE_MINI_VALIDATORS",
+        "name": "INITIAL_STAKE_AMOUNT",
         "inputs": [],
         "outputs": [
             {
                 "name": "",
                 "type": "uint256",
                 "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "INIT_MINIVALIDATORSET_BYTES",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bytes",
+                "internalType": "bytes"
             }
         ],
         "stateMutability": "view"
@@ -76,19 +89,6 @@
                 "name": "account",
                 "type": "address",
                 "internalType": "address"
-            }
-        ],
-        "outputs": [],
-        "stateMutability": "nonpayable"
-    },
-    {
-        "type": "function",
-        "name": "addToMiniValidatorWhitelist",
-        "inputs": [
-            {
-                "name": "_consensusAddrs",
-                "type": "address[]",
-                "internalType": "address[]"
             }
         ],
         "outputs": [],
@@ -486,24 +486,6 @@
     },
     {
         "type": "function",
-        "name": "getActiveMiniValidators",
-        "inputs": [],
-        "outputs": [
-            {
-                "name": "",
-                "type": "address[]",
-                "internalType": "address[]"
-            },
-            {
-                "name": "",
-                "type": "bytes[]",
-                "internalType": "bytes[]"
-            }
-        ],
-        "stateMutability": "view"
-    },
-    {
-        "type": "function",
         "name": "getAvailableReward",
         "inputs": [
             {
@@ -559,18 +541,42 @@
     },
     {
         "type": "function",
-        "name": "getLivingMiniValidators",
+        "name": "getElectedMiniValidatorsCount",
         "inputs": [],
         "outputs": [
             {
                 "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "getInitialMiniValidators",
+        "inputs": [
+            {
+                "name": "offset",
+                "type": "uint256",
+                "internalType": "uint256"
+            },
+            {
+                "name": "limit",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "outputs": [
+            {
+                "name": "operatorAddrs",
                 "type": "address[]",
                 "internalType": "address[]"
             },
             {
-                "name": "",
-                "type": "bytes[]",
-                "internalType": "bytes[]"
+                "name": "totalLength",
+                "type": "uint256",
+                "internalType": "uint256"
             }
         ],
         "stateMutability": "view"
@@ -740,45 +746,6 @@
     },
     {
         "type": "function",
-        "name": "getMiniValidatorElectionInfo",
-        "inputs": [
-            {
-                "name": "offset",
-                "type": "uint256",
-                "internalType": "uint256"
-            },
-            {
-                "name": "limit",
-                "type": "uint256",
-                "internalType": "uint256"
-            }
-        ],
-        "outputs": [
-            {
-                "name": "consensusAddrs",
-                "type": "address[]",
-                "internalType": "address[]"
-            },
-            {
-                "name": "votingPowers",
-                "type": "uint256[]",
-                "internalType": "uint256[]"
-            },
-            {
-                "name": "voteAddrs",
-                "type": "bytes[]",
-                "internalType": "bytes[]"
-            },
-            {
-                "name": "totalLength",
-                "type": "uint256",
-                "internalType": "uint256"
-            }
-        ],
-        "stateMutability": "view"
-    },
-    {
-        "type": "function",
         "name": "getMiniValidatorLastValidationHeight",
         "inputs": [
             {
@@ -889,6 +856,45 @@
     },
     {
         "type": "function",
+        "name": "getMiniValidatorsCount",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "getNumOfInitialMiniValidators",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "getNumOfMiniValidators",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
         "name": "getProtector",
         "inputs": [],
         "outputs": [
@@ -950,6 +956,19 @@
     },
     {
         "type": "function",
+        "name": "initNumOfMiniValidators",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
         "name": "initialize",
         "inputs": [],
         "outputs": [],
@@ -978,6 +997,44 @@
         "type": "function",
         "name": "isDelegationEnabled",
         "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bool",
+                "internalType": "bool"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "isInitialMiniValidator",
+        "inputs": [
+            {
+                "name": "operatorAddress",
+                "type": "address",
+                "internalType": "address"
+            }
+        ],
+        "outputs": [
+            {
+                "name": "",
+                "type": "bool",
+                "internalType": "bool"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "isMiniValidatorLocked",
+        "inputs": [
+            {
+                "name": "operatorAddress",
+                "type": "address",
+                "internalType": "address"
+            }
+        ],
         "outputs": [
             {
                 "name": "",
@@ -1067,19 +1124,6 @@
     },
     {
         "type": "function",
-        "name": "maxNumOfActiveMiniValidators",
-        "inputs": [],
-        "outputs": [
-            {
-                "name": "",
-                "type": "uint256",
-                "internalType": "uint256"
-            }
-        ],
-        "stateMutability": "view"
-    },
-    {
-        "type": "function",
         "name": "maxNumOfMiniValidators",
         "inputs": [],
         "outputs": [
@@ -1126,25 +1170,6 @@
                 "name": "",
                 "type": "uint256",
                 "internalType": "uint256"
-            }
-        ],
-        "stateMutability": "view"
-    },
-    {
-        "type": "function",
-        "name": "miniValidatorWhitelist",
-        "inputs": [
-            {
-                "name": "",
-                "type": "address",
-                "internalType": "address"
-            }
-        ],
-        "outputs": [
-            {
-                "name": "",
-                "type": "bool",
-                "internalType": "bool"
             }
         ],
         "stateMutability": "view"
@@ -1203,7 +1228,33 @@
     },
     {
         "type": "function",
-        "name": "numOfWhitelistedMiniValidators",
+        "name": "numUpdateIncrement",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "numUpdateInterval",
+        "inputs": [],
+        "outputs": [
+            {
+                "name": "",
+                "type": "uint256",
+                "internalType": "uint256"
+            }
+        ],
+        "stateMutability": "view"
+    },
+    {
+        "type": "function",
+        "name": "numUpdateStartBlock",
         "inputs": [],
         "outputs": [
             {
@@ -1264,32 +1315,12 @@
     },
     {
         "type": "function",
-        "name": "reinitialize",
-        "inputs": [],
-        "outputs": [],
-        "stateMutability": "nonpayable"
-    },
-    {
-        "type": "function",
         "name": "removeFromBlackList",
         "inputs": [
             {
                 "name": "account",
                 "type": "address",
                 "internalType": "address"
-            }
-        ],
-        "outputs": [],
-        "stateMutability": "nonpayable"
-    },
-    {
-        "type": "function",
-        "name": "removeFromMiniValidatorWhitelist",
-        "inputs": [
-            {
-                "name": "_consensusAddrs",
-                "type": "address[]",
-                "internalType": "address[]"
             }
         ],
         "outputs": [],
@@ -1665,6 +1696,19 @@
     },
     {
         "type": "event",
+        "name": "MaxMiniValidatorsUpdated",
+        "inputs": [
+            {
+                "name": "newMaxMiniValidators",
+                "type": "uint256",
+                "indexed": false,
+                "internalType": "uint256"
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "event",
         "name": "MiniValidatorCreated",
         "inputs": [
             {
@@ -1704,6 +1748,19 @@
     {
         "type": "event",
         "name": "MiniValidatorJailed",
+        "inputs": [
+            {
+                "name": "operatorAddress",
+                "type": "address",
+                "indexed": true,
+                "internalType": "address"
+            }
+        ],
+        "anonymous": false
+    },
+    {
+        "type": "event",
+        "name": "MiniValidatorLocked",
         "inputs": [
             {
                 "name": "operatorAddress",
@@ -2031,6 +2088,11 @@
     },
     {
         "type": "error",
+        "name": "DelegationNotAllowed",
+        "inputs": []
+    },
+    {
+        "type": "error",
         "name": "DuplicateConsensusAddress",
         "inputs": []
     },
@@ -2157,12 +2219,12 @@
     },
     {
         "type": "error",
-        "name": "OnlyCoinbase",
+        "name": "NumOfMiniValidatorsReached",
         "inputs": []
     },
     {
         "type": "error",
-        "name": "OnlyOwner",
+        "name": "OnlyCoinbase",
         "inputs": []
     },
     {

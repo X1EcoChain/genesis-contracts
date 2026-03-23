@@ -235,16 +235,16 @@ contract ValidatorSetTest is Deployer {
     }
 
     function testDistributeFinalityReward() public {
-        address[] memory addrs = new address[](20);
-        uint256[] memory weights = new uint256[](20);
+        address[] memory addrs = new address[](6);
+        uint256[] memory weights = new uint256[](6);
         address[] memory vals = validatorSet.getValidators();
-        for (uint256 i; i < 10; ++i) {
+        for (uint256 i; i < 3; ++i) {
             addrs[i] = vals[i];
             weights[i] = 1;
         }
 
-        for (uint256 i = 10; i < 20; ++i) {
-            vals[i] = _getNextUserAddress();
+        for (uint256 i = 3; i < 6; ++i) {
+            addrs[i] = _getNextUserAddress();
             weights[i] = 1;
         }
 
@@ -265,32 +265,31 @@ contract ValidatorSetTest is Deployer {
         vm.deal(address(systemReward), ceil + reward);
         vm.roll(block.number + 1);
 
-        uint256 expectReward = reward / 20;
+        uint256 expectReward = reward / 6;
         vm.expectEmit(true, false, false, true, address(validatorSet));
         emit finalityRewardDeposit(addrs[0], expectReward);
         vm.expectEmit(true, false, false, true, address(validatorSet));
-        emit finalityRewardDeposit(addrs[9], expectReward);
+        emit finalityRewardDeposit(addrs[1], expectReward);
         vm.expectEmit(true, false, false, true, address(validatorSet));
-        emit deprecatedFinalityRewardDeposit(addrs[10], expectReward);
+        emit deprecatedFinalityRewardDeposit(addrs[3], expectReward);
         vm.expectEmit(true, false, false, true, address(validatorSet));
-        emit deprecatedFinalityRewardDeposit(addrs[19], expectReward);
+        emit deprecatedFinalityRewardDeposit(addrs[5], expectReward);
         validatorSet.distributeFinalityReward(addrs, weights);
         assertEq(address(systemReward).balance, ceil);
-
         // cannot exceed MAX_REWARDS
         uint256 cap = systemReward.MAX_REWARDS();
         vm.deal(address(systemReward), ceil + cap * 2);
         vm.roll(block.number + 1);
 
-        expectReward = cap / 20;
+        expectReward = cap / 6;
         vm.expectEmit(true, false, false, true, address(validatorSet));
         emit finalityRewardDeposit(addrs[0], expectReward);
         vm.expectEmit(true, false, false, true, address(validatorSet));
-        emit finalityRewardDeposit(addrs[9], expectReward);
+        emit finalityRewardDeposit(addrs[1], expectReward);
         vm.expectEmit(true, false, false, true, address(validatorSet));
-        emit deprecatedFinalityRewardDeposit(addrs[10], expectReward);
+        emit deprecatedFinalityRewardDeposit(addrs[3], expectReward);
         vm.expectEmit(true, false, false, true, address(validatorSet));
-        emit deprecatedFinalityRewardDeposit(addrs[19], expectReward);
+        emit deprecatedFinalityRewardDeposit(addrs[5], expectReward);
         validatorSet.distributeFinalityReward(addrs, weights);
         assertEq(address(systemReward).balance, ceil + cap);
 

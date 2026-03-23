@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.17;
 
-import "./interface/0.8.x/IOwner.sol";
-
 contract SystemV2 {
     /*----------------- constants -----------------*/
     address internal constant VALIDATOR_CONTRACT_ADDR = 0x0000000000000000000000000000000000001000;
@@ -16,7 +14,6 @@ contract SystemV2 {
     address internal constant TIMELOCK_ADDR = 0x0000000000000000000000000000000000002006;
     address internal constant MINI_VALIDATOR_CONTRACT_ADDR = 0x0000000000000000000000000000000000003001;
     address internal constant STAKE_CREDIT_MINI_ADDR = 0x0000000000000000000000000000000000003002;
-    address internal constant OWNER_ADDR = 0x0000000000000000000000000000000000003003;
 
     /*----------------- errors -----------------*/
     // @notice signature: 0x97b88354
@@ -29,8 +26,6 @@ contract SystemV2 {
     error OnlyZeroGasPrice();
     // @notice signature: 0xf22c4390
     error OnlySystemContract(address systemContract);
-    // @notice signature: 0x5fc483c5
-    error OnlyOwner();
 
     /*----------------- events -----------------*/
     event ParamChange(string key, bytes value);
@@ -58,11 +53,6 @@ contract SystemV2 {
 
     modifier onlyGov() {
         if (msg.sender != GOV_HUB_ADDR) revert OnlySystemContract(GOV_HUB_ADDR);
-        _;
-    }
-
-    modifier onlyOwner() {
-        if (msg.sender != IOwner(OWNER_ADDR).owner()) revert OnlyOwner();
         _;
     }
 

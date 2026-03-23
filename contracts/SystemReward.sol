@@ -13,7 +13,7 @@ contract SystemReward is System, IParamSubscriber, ISystemReward {
 
     modifier doInit() {
         if (!alreadyInit) {
-            operators[OWNER_ADDR] = true;
+            operators[VALIDATOR_CONTRACT_ADDR] = true;
             numOperator = 1;
             alreadyInit = true;
         }

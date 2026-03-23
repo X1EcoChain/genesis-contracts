@@ -12,21 +12,22 @@ interface SystemReward {
     receive() external payable;
 
     function CODE_OK() external view returns (uint32);
-    function ERROR_FAIL_DECODE() external view returns (uint32);
     function GOVERNOR_ADDR() external view returns (address);
     function GOV_HUB_ADDR() external view returns (address);
     function GOV_TOKEN_ADDR() external view returns (address);
     function MAX_REWARDS() external view returns (uint256);
+    function MINI_VALIDATOR_CONTRACT_ADDR() external view returns (address);
     function SLASH_CONTRACT_ADDR() external view returns (address);
     function STAKE_CREDIT_ADDR() external view returns (address);
+    function STAKE_CREDIT_MINI_ADDR() external view returns (address);
     function STAKE_HUB_ADDR() external view returns (address);
     function SYSTEM_REWARD_ADDR() external view returns (address);
     function TIMELOCK_ADDR() external view returns (address);
     function VALIDATOR_CONTRACT_ADDR() external view returns (address);
     function alreadyInit() external view returns (bool);
-    function x1ecoChainId() external view returns (uint16);
     function claimRewards(address payable to, uint256 amount) external returns (uint256);
     function isOperator(address addr) external view returns (bool);
     function numOperator() external view returns (uint256);
     function updateParam(string memory key, bytes memory value) external;
+    function x1ecoChainId() external view returns (uint16);
 }

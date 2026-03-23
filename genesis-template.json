@@ -36,6 +36,8 @@
     "pascalTime": 0,
     "pragueTime": 0,
     "lorentzTime": 0,
+    "maxwellTime": 0,
+    "fermiTime": 0,
     "depositContractAddress": "0x0000000000000000000000000000000000000000",
     "parlia": {},
     "blobSchedule": {
@@ -52,7 +54,7 @@
     }
   },
   "nonce": "0x0",
-  "timestamp": "0x68a737ef",
+  "timestamp": "0x69b186d3",
   "extraData": "{{extraData}}",
   "gasLimit": "0x2625a00",
   "difficulty": "0x1",
@@ -105,10 +107,6 @@
     "0x0000000000000000000000000000000000003002": {
       "balance": "0x0",
       "code": "{{stakeCreditMini}}"
-    },
-    "0x0000000000000000000000000000000000003003": {
-      "balance": "0x0",
-      "code": "{{owner}}"
     }
     {% for v in initHolders %},
     "{{ v.address.replace('0x', '') }}": {

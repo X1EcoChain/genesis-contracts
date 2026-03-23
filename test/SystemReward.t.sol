@@ -26,7 +26,7 @@ contract SystemRewardTest is Deployer {
         payable(address(systemReward)).transfer(1 ether);
         vm.expectEmit(true, false, false, true, address(systemReward));
         emit rewardTo(newAccount, 1 ether);
-        vm.prank(OWNER_ADDR);
+        vm.prank(VALIDATOR_CONTRACT_ADDR);
         systemReward.claimRewards(newAccount, 1 ether);
 
         vm.expectRevert("only operator is allowed to call the method");
@@ -35,7 +35,7 @@ contract SystemRewardTest is Deployer {
         vm.deal(address(systemReward), 0);
         vm.expectEmit(false, false, false, false, address(systemReward));
         emit rewardEmpty();
-        vm.prank(OWNER_ADDR);
+        vm.prank(VALIDATOR_CONTRACT_ADDR);
         systemReward.claimRewards(newAccount, 1 ether);
     }
 

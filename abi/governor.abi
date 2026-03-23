@@ -1886,11 +1886,6 @@
   },
   {
     "type": "error",
-    "name": "OnlyOwner",
-    "inputs": []
-  },
-  {
-    "type": "error",
     "name": "OnlyProtector",
     "inputs": []
   },
