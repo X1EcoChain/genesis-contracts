@@ -108,7 +108,7 @@ def generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felon
 
 def generate_stake_hub(
     breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
-    validators_parameters, stake_hub_protector
+    validators_parameters
 ):
     contract = "StakeHub.sol"
     backup_file(
@@ -129,12 +129,11 @@ def generate_stake_hub(
     replace(contract, r"unbondPeriod = .*;", f"unbondPeriod = {unbond_period};")
     replace(contract, r"downtimeJailTime = .*;", f"downtimeJailTime = {downtime_jail_time};")
     replace(contract, r"felonyJailTime = .*;", f"felonyJailTime = {felony_jail_time};")
-    replace(contract, r"__Protectable_init_unchained\(.*\);", f"__Protectable_init_unchained({stake_hub_protector});")
 
 
 def generate_governor(
     block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
-    propose_start_threshold, init_min_period_after_quorum, governor_protector
+    propose_start_threshold, init_min_period_after_quorum
 ):
     contract = "Governor.sol"
     backup_file(
@@ -152,7 +151,6 @@ def generate_governor(
     replace_parameter(
         contract, "uint64 private constant INIT_MIN_PERIOD_AFTER_QUORUM", f"{init_min_period_after_quorum}"
     )
-    replace(contract, r"__Protectable_init_unchained\(.*\);", f"__Protectable_init_unchained({governor_protector});")
 
 
 def generate_timelock(init_minimal_delay):
@@ -206,7 +204,7 @@ def generate_gov_hub():
 def generate_mini_validators(
     init_mini_validator_set_bytes,
     max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
-    minivalidators_parameters, stake_hub_protector
+    minivalidators_parameters
 ):
     contract = "MiniValidators.sol"
     backup_file(
@@ -225,8 +223,6 @@ def generate_mini_validators(
     replace(contract, r"unbondPeriod = .*;", f"unbondPeriod = {unbond_period};")
     replace(contract, r"downtimeJailTime = .*;", f"downtimeJailTime = {downtime_jail_time};")
     replace(contract, r"felonyJailTime = .*;", f"felonyJailTime = {felony_jail_time};")
-
-    replace(contract, r"__Protectable_init_unchained\(.*\);", f"__Protectable_init_unchained({stake_hub_protector});")
 
 def generate_genesis(output="./genesis.json"):
     subprocess.run(["forge", "build"], cwd=work_dir, check=True)
@@ -284,9 +280,6 @@ def mainnet():
         "max_num_of_validators": "10_000",
     }
 
-    stake_hub_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
-    governor_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
-
     generate_system()
     generate_systemV2()
     generate_system_reward()
@@ -295,17 +288,17 @@ def mainnet():
     generate_validator_set(init_validator_set_bytes, init_burn_ratio)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        validators_parameters, stake_hub_protector
+        validators_parameters
     )
     generate_governor(
         block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
-        propose_start_threshold, init_min_period_after_quorum, governor_protector
+        propose_start_threshold, init_min_period_after_quorum
     )
     generate_timelock(init_minimal_delay)
     generate_mini_validators(
         init_mini_validator_set_bytes,
         max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        minivalidators_parameters, stake_hub_protector
+        minivalidators_parameters
     )
     generate_genesis()
     print("Generate genesis of mainnet successfully")
@@ -341,9 +334,6 @@ def testnet():
     init_min_period_after_quorum = "uint64(1 hours / BLOCK_INTERVAL)"
     init_minimal_delay = "6 hours"
 
-    stake_hub_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
-    governor_protector = "0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394"
-
     max_elected_mini_validators = "450"
     minivalidators_parameters = {
         "init_stake_amount": "6000 ether",
@@ -371,17 +361,17 @@ def testnet():
     generate_validator_set(init_validator_set_bytes, init_burn_ratio)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        validators_parameters, stake_hub_protector
+        validators_parameters
     )
     generate_governor(
         block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
-        propose_start_threshold, init_min_period_after_quorum, governor_protector
+        propose_start_threshold, init_min_period_after_quorum
     )
     generate_timelock(init_minimal_delay)
     generate_mini_validators(
         init_mini_validator_set_bytes,
         max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        minivalidators_parameters, stake_hub_protector
+        minivalidators_parameters
     )
     generate_genesis("./genesis-testnet.json")
     print("Generate genesis of testnet successfully")
@@ -393,8 +383,6 @@ def dev(
     init_burn_ratio: Annotated[str, typer.Option(help="init burn ratio of ValidatorSet")] = "1000",
     source_chain_id: Annotated[
         str, typer.Option(help="source chain id of the token recover portal")] = "X1Eco-Chain-Devnet",
-    stake_hub_protector: Annotated[str, typer.Option(help="assetProtector of StakeHub")] = "address(0xdEaD)",
-    governor_protector: Annotated[str, typer.Option(help="governorProtector of Governor")] = "address(0xdEaD)",
     block_interval: Annotated[str, typer.Option(help="block interval of Parlia")] = "3 seconds",
     breathe_block_interval: Annotated[str, typer.Option(help="breath block interval of Parlia")] = "1 days",
     max_elected_validators: Annotated[str, typer.Option(help="maxElectedValidators of StakeHub")] = "45",
@@ -496,17 +484,17 @@ def dev(
     generate_validator_set(init_validator_set_bytes, init_burn_ratio)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        validators_parameters, stake_hub_protector
+        validators_parameters
     )
     generate_governor(
         block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
-        propose_start_threshold, init_min_period_after_quorum, governor_protector
+        propose_start_threshold, init_min_period_after_quorum
     )
     generate_timelock(init_minimal_delay)
     generate_mini_validators(
         init_mini_validator_set_bytes,
         max_elected_mini_validators, unbond_period, downtime_jail_time, felony_jail_time,
-        minivalidators_parameters, stake_hub_protector
+        minivalidators_parameters
     )
     generate_genesis()
     print("Generate genesis of dev environment successfully")

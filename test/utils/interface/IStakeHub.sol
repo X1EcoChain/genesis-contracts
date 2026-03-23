@@ -18,7 +18,6 @@ interface StakeHub {
         string details;
     }
 
-    error AlreadyPaused();
     error AlreadySlashed();
     error ConsensusAddressExpired();
     error DelegationAmountTooSmall();
@@ -28,7 +27,6 @@ interface StakeHub {
     error DuplicateNodeID();
     error DuplicateVoteAddress();
     error ExceedsMaxNodeIDs();
-    error InBlackList();
     error InvalidAgent();
     error InvalidCommission();
     error InvalidConsensusAddress();
@@ -41,9 +39,7 @@ interface StakeHub {
     error InvalidVoteAddress();
     error JailTimeNotExpired();
     error NoMoreFelonyAllowed();
-    error NotPaused();
     error OnlyCoinbase();
-    error OnlyProtector();
     error OnlySelfDelegation();
     error OnlySystemContract(address systemContract);
     error OnlyZeroGasPrice();
@@ -60,7 +56,6 @@ interface StakeHub {
     error ZeroShares();
 
     event AgentChanged(address indexed operatorAddress, address indexed oldAgent, address indexed newAgent);
-    event BlackListed(address indexed target);
     event Claimed(address indexed operatorAddress, address indexed delegator, uint256 x1Amount);
     event CommissionRateEdited(address indexed operatorAddress, uint64 newCommissionRate);
     event ConsensusAddressEdited(address indexed operatorAddress, address indexed newConsensusAddress);
@@ -74,8 +69,6 @@ interface StakeHub {
     event NodeIDAdded(address indexed validator, bytes32 nodeID);
     event NodeIDRemoved(address indexed validator, bytes32 nodeID);
     event ParamChange(string key, bytes value);
-    event Paused();
-    event ProtectorChanged(address indexed oldProtector, address indexed newProtector);
     event Redelegated(
         address indexed srcValidator,
         address indexed dstValidator,
@@ -84,11 +77,9 @@ interface StakeHub {
         uint256 newShares,
         uint256 x1Amount
     );
-    event Resumed();
     event RewardDistributeFailed(address indexed operatorAddress, bytes failReason);
     event RewardDistributed(address indexed operatorAddress, uint256 reward);
     event StakeCreditInitialized(address indexed operatorAddress, address indexed creditContract);
-    event UnBlackListed(address indexed target);
     event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
     event UnexpectedPackage(uint8 channelId, bytes msgBytes);
     event ValidatorCreated(
@@ -115,9 +106,7 @@ interface StakeHub {
     function LOCK_AMOUNT() external view returns (uint256);
     function REDELEGATE_FEE_RATE_BASE() external view returns (uint256);
     function addNodeIDs(bytes32[] memory nodeIDs) external;
-    function addToBlackList(address account) external;
     function agentToOperator(address) external view returns (address);
-    function blackList(address) external view returns (bool);
     function claim(address operatorAddress, uint256 requestNumber) external;
     function claimBatch(address[] memory operatorAddresses, uint256[] memory requestNumbers) external;
     function consensusExpiration(address) external view returns (uint256);
@@ -146,7 +135,6 @@ interface StakeHub {
         view
         returns (address[] memory consensusAddresses, bytes32[][] memory nodeIDsList);
     function getNumOfValidators() external view returns (uint256);
-    function getProtector() external view returns (address);
     function getValidatorAgent(address operatorAddress) external view returns (address);
     function getValidatorBasicInfo(address operatorAddress)
         external
@@ -177,7 +165,6 @@ interface StakeHub {
     function initialize() external;
     function initializeTimestamp() external view returns (uint256);
     function isDelegationEnabled() external view returns (bool);
-    function isPaused() external view returns (bool);
     function isValidatorLocked(address operatorAddress) external view returns (bool);
     function maliciousVoteSlash(bytes memory voteAddress) external;
     function maxElectedValidators() external view returns (uint256);
@@ -190,12 +177,9 @@ interface StakeHub {
     function numUpdateIncrement() external view returns (uint256);
     function numUpdateInterval() external view returns (uint256);
     function numUpdateStartBlock() external view returns (uint256);
-    function pause() external;
     function redelegate(address srcValidator, address dstValidator, uint256 shares, bool delegateVotePower) external;
     function redelegateFeeRate() external view returns (uint256);
-    function removeFromBlackList(address account) external;
     function removeNodeIDs(bytes32[] memory targetNodeIDs) external;
-    function resume() external;
     function syncGovToken(address[] memory operatorAddresses, address account) external;
     function transferGasLimit() external view returns (uint256);
     function unbondPeriod() external view returns (uint256);

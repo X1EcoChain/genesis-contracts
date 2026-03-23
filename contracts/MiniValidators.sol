@@ -8,7 +8,7 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 
 import "./SystemV2.sol";
-import "./extension/Protectable.sol";
+import "./extension/StorageGap.sol";
 import "./interface/0.8.x/IValidatorSet.sol";
 import "./interface/0.8.x/IGovToken.sol";
 import "./interface/0.8.x/IStakeHub.sol";
@@ -17,7 +17,7 @@ import "./interface/0.8.x/ISlashIndicator.sol";
 import "./lib/0.8.x/Utils.sol";
 import "./lib/0.8.x/RLPDecode.sol";
 
-contract MiniValidators is SystemV2, Initializable, Protectable {
+contract MiniValidators is SystemV2, Initializable, StorageGap {
     using Utils for string;
     using Utils for bytes;
     using EnumerableSet for EnumerableSet.AddressSet;
@@ -326,8 +326,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         maxNumOfMiniValidators = 1_000;
         initNumOfMiniValidators = _initialMiniValidators.length();
         maxElectedMiniValidators = 200;
-        // Different address will be set depending on the environment
-        __Protectable_init_unchained(0x85E6Cd7afdf3De7845b84Cf8E1ff0D1405e53394);
     }
 
     /*----------------- external functions -----------------*/
@@ -439,7 +437,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      */
     function updateAgent(
         address newAgent
-    ) external miniValidatorExist(msg.sender) whenNotPaused notInBlackList {
+    ) external miniValidatorExist(msg.sender) {
         if (agentToOperator[newAgent] != address(0)) revert InvalidAgent();
         if (_miniValidatorSet.contains(newAgent)) revert InvalidAgent();
 
@@ -471,7 +469,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         address consensusAddress,
         Commission calldata commission,
         Description calldata description
-    ) external payable whenNotPaused notInBlackList {
+    ) external payable {
         // basic check
         if (_miniValidatorSet.length() >= getNumOfMiniValidators()) revert NumOfMiniValidatorsReached();
         if (_miniValidatorSet.contains(operatorAddress)) revert MiniValidatorExisted();
@@ -523,7 +521,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      */
     function editConsensusAddress(
         address newConsensusAddress
-    ) external whenNotPaused notInBlackList miniValidatorExist(_dex410MsgSender()) {
+    ) external miniValidatorExist(_dex410MsgSender()) {
         if (newConsensusAddress == address(0)) revert InvalidConsensusAddress();
         if (consensusToOperator[newConsensusAddress] != address(0)) {
             revert DuplicateConsensusAddress();
@@ -546,7 +544,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      */
     function editCommissionRate(
         uint64 commissionRate
-    ) external whenNotPaused notInBlackList miniValidatorExist(_dex410MsgSender()) {
+    ) external miniValidatorExist(_dex410MsgSender()) {
         address operatorAddress = _dex410MsgSender();
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
         if (valInfo.updateTime + IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL() > block.timestamp) revert UpdateTooFrequently();
@@ -569,7 +567,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      */
     function editDescription(
         Description memory description
-    ) external whenNotPaused notInBlackList miniValidatorExist(_dex410MsgSender()) {
+    ) external miniValidatorExist(_dex410MsgSender()) {
         address operatorAddress = _dex410MsgSender();
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
         if (valInfo.updateTime + IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL() > block.timestamp) revert UpdateTooFrequently();
@@ -588,7 +586,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     function editVoteAddress(
         bytes calldata newVoteAddress,
         bytes calldata blsProof
-    ) external whenNotPaused notInBlackList miniValidatorExist(_dex410MsgSender()) {
+    ) external miniValidatorExist(_dex410MsgSender()) {
         // proof-of-possession verify
         address operatorAddress = _dex410MsgSender();
         if (!_checkVoteAddress(operatorAddress, newVoteAddress, blsProof)) revert InvalidVoteAddress();
@@ -612,7 +610,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      */
     function unjail(
         address operatorAddress
-    ) external whenNotPaused notInBlackList miniValidatorExist(operatorAddress) {
+    ) external miniValidatorExist(operatorAddress) {
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
         if (!valInfo.jailed) revert MiniValidatorNotJailed();
         if (valInfo.locked) revert InvalidMiniValidator();
@@ -634,7 +632,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     function delegate(
         address operatorAddress,
         bool delegateVotePower
-    ) external payable whenNotPaused notInBlackList miniValidatorExist(operatorAddress) {
+    ) external payable miniValidatorExist(operatorAddress) {
         uint256 x1Amount = msg.value;
         if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
 
@@ -655,7 +653,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     function undelegate(
         address operatorAddress,
         uint256 shares
-    ) external whenNotPaused notInBlackList miniValidatorExist(operatorAddress) {
+    ) external miniValidatorExist(operatorAddress) {
         if (shares == 0) revert ZeroShares();
 
         address delegator = msg.sender;
@@ -684,8 +682,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
         bool delegateVotePower
     )
         external
-        whenNotPaused
-        notInBlackList
         miniValidatorExist(srcMiniValidator)
         miniValidatorExist(dstMiniValidator)
         enableReceivingFund
@@ -725,7 +721,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
      * @param operatorAddress the operator address of the mini validator
      * @param requestNumber the request number of the undelegation. 0 means claim all
      */
-    function claim(address operatorAddress, uint256 requestNumber) external whenNotPaused notInBlackList {
+    function claim(address operatorAddress, uint256 requestNumber) external {
         _claim(operatorAddress, requestNumber);
     }
 
@@ -737,7 +733,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     function claimBatch(
         address[] calldata operatorAddresses,
         uint256[] calldata requestNumbers
-    ) external whenNotPaused notInBlackList {
+    ) external {
         if (operatorAddresses.length != requestNumbers.length) revert InvalidRequest();
         for (uint256 i; i < operatorAddresses.length; ++i) {
             _claim(operatorAddresses[i], requestNumbers[i]);
@@ -747,7 +743,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     /**
      * @dev Withdraw the X1 reward from the mini validator
      */
-    function withdrawReward() external whenNotPaused notInBlackList miniValidatorExist(_dex410MsgSender()) {
+    function withdrawReward() external miniValidatorExist(_dex410MsgSender()) {
         address operatorAddress = _dex410MsgSender();
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
         if (valInfo.operatorAddress != operatorAddress || valInfo.creditContract == address(0)) revert InvalidMiniValidator();
@@ -763,7 +759,7 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
     function syncGovToken(
         address[] calldata operatorAddresses,
         address account
-    ) external whenNotPaused notInBlackList {
+    ) external {
         uint256 _length = operatorAddresses.length;
         address[] memory stakeCredits = new address[](_length);
         address credit;
@@ -1050,11 +1046,6 @@ contract MiniValidators is SystemV2, Initializable, Protectable {
             uint256 newJailedPerDay = value.bytesToUint256(32);
             if (newJailedPerDay == 0) revert InvalidValue(key, value);
             maxFelonyBetweenBreatheBlock = newJailedPerDay;
-        } else if (key.compareStrings("stakeHubProtector")) {
-            if (value.length != 20) revert InvalidValue(key, value);
-            address newStakeHubProtector = value.bytesToAddress(20);
-            if (newStakeHubProtector == address(0)) revert InvalidValue(key, value);
-            _setProtector(newStakeHubProtector);
         } else if (key.compareStrings("maxNumOfMiniValidators")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newMaxNumOfMiniValidators = value.bytesToUint256(32);

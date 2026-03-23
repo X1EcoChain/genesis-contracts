@@ -1,35 +1,33 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.10;
 
-interface Governor {
-    type ProposalState is uint8;
-
+library IGovernorCompatibilityBravoUpgradeable {
     struct Receipt {
         bool hasVoted;
         uint8 support;
         uint96 votes;
     }
+}
 
-    error AlreadyPaused();
+library IGovernorUpgradeable {
+    type ProposalState is uint8;
+}
+
+interface Governor {
     error Empty();
-    error InBlackList();
     error InvalidValue(string key, bytes value);
-    error NotPaused();
     error NotWhitelisted();
     error OneLiveProposalPerProposer();
     error OnlyCoinbase();
-    error OnlyProtector();
     error OnlySystemContract(address systemContract);
     error OnlyZeroGasPrice();
     error TotalSupplyNotEnough();
     error UnknownParam(string key, bytes value);
 
-    event BlackListed(address indexed target);
     event EIP712DomainChanged();
     event Initialized(uint8 version);
     event LateQuorumVoteExtensionSet(uint64 oldVoteExtension, uint64 newVoteExtension);
     event ParamChange(string key, bytes value);
-    event Paused();
     event ProposalCanceled(uint256 proposalId);
     event ProposalCreated(
         uint256 proposalId,
@@ -46,11 +44,8 @@ interface Governor {
     event ProposalExtended(uint256 indexed proposalId, uint64 extendedDeadline);
     event ProposalQueued(uint256 proposalId, uint256 eta);
     event ProposalThresholdSet(uint256 oldProposalThreshold, uint256 newProposalThreshold);
-    event ProtectorChanged(address indexed oldProtector, address indexed newProtector);
     event QuorumNumeratorUpdated(uint256 oldQuorumNumerator, uint256 newQuorumNumerator);
-    event Resumed();
     event TimelockChange(address oldTimelock, address newTimelock);
-    event UnBlackListed(address indexed target);
     event VoteCast(address indexed voter, uint256 proposalId, uint8 support, uint256 weight, string reason);
     event VoteCastWithParams(
         address indexed voter, uint256 proposalId, uint8 support, uint256 weight, string reason, bytes params
@@ -61,13 +56,9 @@ interface Governor {
     receive() external payable;
 
     function BALLOT_TYPEHASH() external view returns (bytes32);
-    function BC_FUSION_CHANNELID() external view returns (uint8);
     function CLOCK_MODE() external view returns (string memory);
     function COUNTING_MODE() external pure returns (string memory);
     function EXTENDED_BALLOT_TYPEHASH() external view returns (bytes32);
-    function STAKING_CHANNELID() external view returns (uint8);
-    function addToBlackList(address account) external;
-    function blackList(address) external view returns (bool);
     function cancel(uint256 proposalId) external;
     function cancel(
         address[] memory targets,
@@ -76,20 +67,11 @@ interface Governor {
         bytes32 descriptionHash
     ) external returns (uint256);
     function castVote(uint256 proposalId, uint8 support) external returns (uint256);
-    function castVoteBySig(
-        uint256 proposalId,
-        uint8 support,
-        uint8 v,
-        bytes32 r,
-        bytes32 s
-    ) external returns (uint256);
+    function castVoteBySig(uint256 proposalId, uint8 support, uint8 v, bytes32 r, bytes32 s) external returns (uint256);
     function castVoteWithReason(uint256 proposalId, uint8 support, string memory reason) external returns (uint256);
-    function castVoteWithReasonAndParams(
-        uint256 proposalId,
-        uint8 support,
-        string memory reason,
-        bytes memory params
-    ) external returns (uint256);
+    function castVoteWithReasonAndParams(uint256 proposalId, uint8 support, string memory reason, bytes memory params)
+        external
+        returns (uint256);
     function castVoteWithReasonAndParamsBySig(
         uint256 proposalId,
         uint8 support,
@@ -128,13 +110,12 @@ interface Governor {
             string[] memory signatures,
             bytes[] memory calldatas
         );
-    function getReceipt(uint256 proposalId, address voter) external view returns (Receipt memory);
+    function getReceipt(uint256 proposalId, address voter)
+        external
+        view
+        returns (IGovernorCompatibilityBravoUpgradeable.Receipt memory);
     function getVotes(address account, uint256 timepoint) external view returns (uint256);
-    function getVotesWithParams(
-        address account,
-        uint256 timepoint,
-        bytes memory params
-    ) external view returns (uint256);
+    function getVotesWithParams(address account, uint256 timepoint, bytes memory params) external view returns (uint256);
     function hasVoted(uint256 proposalId, address account) external view returns (bool);
     function hashProposal(
         address[] memory targets,
@@ -143,20 +124,14 @@ interface Governor {
         bytes32 descriptionHash
     ) external pure returns (uint256);
     function initialize() external;
-    function isPaused() external view returns (bool);
     function lateQuorumVoteExtension() external view returns (uint64);
     function latestProposalIds(address) external view returns (uint256);
     function name() external view returns (string memory);
-    function onERC1155BatchReceived(
-        address,
-        address,
-        uint256[] memory,
-        uint256[] memory,
-        bytes memory
-    ) external returns (bytes4);
+    function onERC1155BatchReceived(address, address, uint256[] memory, uint256[] memory, bytes memory)
+        external
+        returns (bytes4);
     function onERC1155Received(address, address, uint256, uint256, bytes memory) external returns (bytes4);
     function onERC721Received(address, address, uint256, bytes memory) external returns (bytes4);
-    function pause() external;
     function proposalDeadline(uint256 proposalId) external view returns (uint256);
     function proposalEta(uint256 proposalId) external view returns (uint256);
     function proposalProposer(uint256 proposalId) external view returns (address);
@@ -191,12 +166,9 @@ interface Governor {
         string memory description
     ) external returns (uint256);
     function proposeStarted() external view returns (bool);
-    function queue(
-        address[] memory targets,
-        uint256[] memory values,
-        bytes[] memory calldatas,
-        bytes32 descriptionHash
-    ) external returns (uint256 proposalId);
+    function queue(address[] memory targets, uint256[] memory values, bytes[] memory calldatas, bytes32 descriptionHash)
+        external
+        returns (uint256 proposalId);
     function queue(uint256 proposalId) external;
     function quorum(uint256 timepoint) external view returns (uint256);
     function quorumDenominator() external view returns (uint256);
@@ -204,13 +176,11 @@ interface Governor {
     function quorumNumerator() external view returns (uint256);
     function quorumVotes() external view returns (uint256);
     function relay(address target, uint256 value, bytes memory data) external payable;
-    function removeFromBlackList(address account) external;
-    function resume() external;
     function setLateQuorumVoteExtension(uint64 newVoteExtension) external;
     function setProposalThreshold(uint256 newProposalThreshold) external;
     function setVotingDelay(uint256 newVotingDelay) external;
     function setVotingPeriod(uint256 newVotingPeriod) external;
-    function state(uint256 proposalId) external view returns (ProposalState);
+    function state(uint256 proposalId) external view returns (IGovernorUpgradeable.ProposalState);
     function supportsInterface(bytes4 interfaceId) external view returns (bool);
     function timelock() external view returns (address);
     function token() external view returns (address);

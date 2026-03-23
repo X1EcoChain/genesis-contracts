@@ -6,13 +6,13 @@ import "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 
 import "./SystemV2.sol";
-import "./extension/Protectable.sol";
+import "./extension/StorageGap.sol";
 import "./interface/0.8.x/IValidatorSet.sol";
 import "./interface/0.8.x/IGovToken.sol";
 import "./interface/0.8.x/IStakeCredit.sol";
 import "./lib/0.8.x/Utils.sol";
 
-contract StakeHub is SystemV2, Initializable, Protectable {
+contract StakeHub is SystemV2, Initializable, StorageGap {
     using Utils for string;
     using Utils for bytes;
     using EnumerableSet for EnumerableSet.AddressSet;
@@ -302,8 +302,6 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         numUpdateIncrement = 1;
         initNumOfValidators = 3;
         initializeTimestamp = block.timestamp;
-        // Different address will be set depending on the environment
-        __Protectable_init_unchained(0x08E68Ec70FA3b629784fDB28887e206ce8561E08);
     }
 
     /*----------------- external functions -----------------*/
@@ -312,7 +310,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function updateAgent(
         address newAgent
-    ) external validatorExist(msg.sender) whenNotPaused notInBlackList {
+    ) external validatorExist(msg.sender) {
         if (agentToOperator[newAgent] != address(0)) revert InvalidAgent();
         if (_validatorSet.contains(newAgent)) revert InvalidAgent();
 
@@ -346,7 +344,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         bytes calldata blsProof,
         Commission calldata commission,
         Description calldata description
-    ) external payable whenNotPaused notInBlackList {
+    ) external payable {
         // basic check
         if (_validatorSet.length() >= getNumOfValidators()) revert ValidatorSetFull();
         address operatorAddress = msg.sender;
@@ -409,7 +407,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function editConsensusAddress(
         address newConsensusAddress
-    ) external whenNotPaused notInBlackList validatorExist(_dex410MsgSender()) {
+    ) external validatorExist(_dex410MsgSender()) {
         if (newConsensusAddress == address(0)) revert InvalidConsensusAddress();
         if (consensusToOperator[newConsensusAddress] != address(0)) {
             revert DuplicateConsensusAddress();
@@ -432,7 +430,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function editCommissionRate(
         uint64 commissionRate
-    ) external whenNotPaused notInBlackList validatorExist(_dex410MsgSender()) {
+    ) external validatorExist(_dex410MsgSender()) {
         address operatorAddress = _dex410MsgSender();
         Validator storage valInfo = _validators[operatorAddress];
         if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
@@ -455,7 +453,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function editDescription(
         Description memory description
-    ) external whenNotPaused notInBlackList validatorExist(_dex410MsgSender()) {
+    ) external validatorExist(_dex410MsgSender()) {
         address operatorAddress = _dex410MsgSender();
         Validator storage valInfo = _validators[operatorAddress];
         if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
@@ -474,7 +472,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     function editVoteAddress(
         bytes calldata newVoteAddress,
         bytes calldata blsProof
-    ) external whenNotPaused notInBlackList validatorExist(_dex410MsgSender()) {
+    ) external validatorExist(_dex410MsgSender()) {
         // proof-of-possession verify
         address operatorAddress = _dex410MsgSender();
         if (!_checkVoteAddress(operatorAddress, newVoteAddress, blsProof)) revert InvalidVoteAddress();
@@ -498,7 +496,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function unjail(
         address operatorAddress
-    ) external whenNotPaused notInBlackList validatorExist(operatorAddress) {
+    ) external validatorExist(operatorAddress) {
         Validator storage valInfo = _validators[operatorAddress];
         if (!valInfo.jailed) revert ValidatorNotJailed();
         if (valInfo.locked) revert InvalidValidator();
@@ -520,7 +518,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     function delegate(
         address operatorAddress,
         bool delegateVotePower
-    ) external payable whenNotPaused notInBlackList validatorExist(operatorAddress) {
+    ) external payable validatorExist(operatorAddress) {
         uint256 x1Amount = msg.value;
         if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
 
@@ -546,7 +544,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     function undelegate(
         address operatorAddress,
         uint256 shares
-    ) external whenNotPaused notInBlackList validatorExist(operatorAddress) {
+    ) external validatorExist(operatorAddress) {
         if (shares == 0) revert ZeroShares();
 
         address delegator = msg.sender;
@@ -575,8 +573,6 @@ contract StakeHub is SystemV2, Initializable, Protectable {
         bool delegateVotePower
     )
         external
-        whenNotPaused
-        notInBlackList
         validatorExist(srcValidator)
         validatorExist(dstValidator)
         enableReceivingFund
@@ -621,7 +617,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      * @param operatorAddress the operator address of the validator
      * @param requestNumber the request number of the undelegation. 0 means claim all
      */
-    function claim(address operatorAddress, uint256 requestNumber) external whenNotPaused notInBlackList {
+    function claim(address operatorAddress, uint256 requestNumber) external {
         _claim(operatorAddress, requestNumber);
     }
 
@@ -633,7 +629,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     function claimBatch(
         address[] calldata operatorAddresses,
         uint256[] calldata requestNumbers
-    ) external whenNotPaused notInBlackList {
+    ) external {
         if (operatorAddresses.length != requestNumbers.length) revert InvalidRequest();
         for (uint256 i; i < operatorAddresses.length; ++i) {
             _claim(operatorAddresses[i], requestNumbers[i]);
@@ -648,7 +644,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
     function syncGovToken(
         address[] calldata operatorAddresses,
         address account
-    ) external whenNotPaused notInBlackList {
+    ) external {
         uint256 _length = operatorAddresses.length;
         address[] memory stakeCredits = new address[](_length);
         address credit;
@@ -707,7 +703,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function maliciousVoteSlash(
         bytes calldata voteAddress
-    ) external onlySlash whenNotPaused {
+    ) external onlySlash {
         address operatorAddress = voteToOperator[voteAddress];
         if (!_validatorSet.contains(operatorAddress)) revert ValidatorNotExisted(); // should never happen
         Validator storage valInfo = _validators[operatorAddress];
@@ -739,7 +735,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function doubleSignSlash(
         address consensusAddress
-    ) external onlySlash whenNotPaused {
+    ) external onlySlash {
         address operatorAddress = consensusToOperator[consensusAddress];
         if (!_validatorSet.contains(operatorAddress)) revert ValidatorNotExisted(); // should never happen
         Validator storage valInfo = _validators[operatorAddress];
@@ -841,11 +837,6 @@ contract StakeHub is SystemV2, Initializable, Protectable {
             uint256 newJailedPerDay = value.bytesToUint256(32);
             if (newJailedPerDay == 0) revert InvalidValue(key, value);
             maxFelonyBetweenBreatheBlock = newJailedPerDay;
-        } else if (key.compareStrings("stakeHubProtector")) {
-            if (value.length != 20) revert InvalidValue(key, value);
-            address newStakeHubProtector = value.bytesToAddress(20);
-            if (newStakeHubProtector == address(0)) revert InvalidValue(key, value);
-            _setProtector(newStakeHubProtector);
         } else if (key.compareStrings("maxNodeIDs")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newMaxNodeIDs = value.bytesToUint256(32);
@@ -1102,7 +1093,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function addNodeIDs(
         bytes32[] calldata nodeIDs
-    ) external whenNotPaused notInBlackList validatorExist(_dex563MsgSender()) {
+    ) external validatorExist(_dex563MsgSender()) {
         maxNodeIDsInitializer();
 
         if (nodeIDs.length == 0) {
@@ -1151,7 +1142,7 @@ contract StakeHub is SystemV2, Initializable, Protectable {
      */
     function removeNodeIDs(
         bytes32[] calldata targetNodeIDs
-    ) external whenNotPaused notInBlackList validatorExist(_dex563MsgSender()) {
+    ) external validatorExist(_dex563MsgSender()) {
         address validator = _dex563MsgSender();
         bytes32[] storage nodeIDs = validatorNodeIDs[validator];
         uint256 length = nodeIDs.length;

@@ -15,7 +15,6 @@ interface StakeCreditMini {
     error NoClaimableUnbondRequest();
     error NoUnbondRequest();
     error OnlyCoinbase();
-    error OnlyOwner();
     error OnlySystemContract(address systemContract);
     error OnlyZeroGasPrice();
     error OutOfBounds();

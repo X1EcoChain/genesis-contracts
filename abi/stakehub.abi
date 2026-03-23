@@ -96,19 +96,6 @@
   },
   {
     "type": "function",
-    "name": "addToBlackList",
-    "inputs": [
-      {
-        "name": "account",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "agentToOperator",
     "inputs": [
       {
@@ -122,25 +109,6 @@
         "name": "",
         "type": "address",
         "internalType": "address"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "blackList",
-    "inputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
       }
     ],
     "stateMutability": "view"
@@ -518,19 +486,6 @@
   },
   {
     "type": "function",
-    "name": "getProtector",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "getValidatorAgent",
     "inputs": [
       {
@@ -899,19 +854,6 @@
   },
   {
     "type": "function",
-    "name": "isPaused",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "",
-        "type": "bool",
-        "internalType": "bool"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "isValidatorLocked",
     "inputs": [
       {
@@ -1074,13 +1016,6 @@
   },
   {
     "type": "function",
-    "name": "pause",
-    "inputs": [],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "redelegate",
     "inputs": [
       {
@@ -1122,19 +1057,6 @@
   },
   {
     "type": "function",
-    "name": "removeFromBlackList",
-    "inputs": [
-      {
-        "name": "account",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "removeNodeIDs",
     "inputs": [
       {
@@ -1143,13 +1065,6 @@
         "internalType": "bytes32[]"
       }
     ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "resume",
-    "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
   },
@@ -1315,19 +1230,6 @@
       },
       {
         "name": "newAgent",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "BlackListed",
-    "inputs": [
-      {
-        "name": "target",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -1576,31 +1478,6 @@
   },
   {
     "type": "event",
-    "name": "Paused",
-    "inputs": [],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "ProtectorChanged",
-    "inputs": [
-      {
-        "name": "oldProtector",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      },
-      {
-        "name": "newProtector",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
     "name": "Redelegated",
     "inputs": [
       {
@@ -1640,12 +1517,6 @@
         "internalType": "uint256"
       }
     ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "Resumed",
-    "inputs": [],
     "anonymous": false
   },
   {
@@ -1698,19 +1569,6 @@
       },
       {
         "name": "creditContract",
-        "type": "address",
-        "indexed": true,
-        "internalType": "address"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
-    "name": "UnBlackListed",
-    "inputs": [
-      {
-        "name": "target",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -1903,11 +1761,6 @@
   },
   {
     "type": "error",
-    "name": "AlreadyPaused",
-    "inputs": []
-  },
-  {
-    "type": "error",
     "name": "AlreadySlashed",
     "inputs": []
   },
@@ -1949,11 +1802,6 @@
   {
     "type": "error",
     "name": "ExceedsMaxNodeIDs",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "InBlackList",
     "inputs": []
   },
   {
@@ -2029,17 +1877,7 @@
   },
   {
     "type": "error",
-    "name": "NotPaused",
-    "inputs": []
-  },
-  {
-    "type": "error",
     "name": "OnlyCoinbase",
-    "inputs": []
-  },
-  {
-    "type": "error",
-    "name": "OnlyProtector",
     "inputs": []
   },
   {

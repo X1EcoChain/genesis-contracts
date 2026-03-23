@@ -10,14 +10,12 @@ import "@openzeppelin/contracts-upgradeable/governance/extensions/GovernorVotesQ
 import "@openzeppelin/contracts-upgradeable/governance/extensions/GovernorPreventLateQuorumUpgradeable.sol";
 
 import "./SystemV2.sol";
-import "./extension/Protectable.sol";
 import "./lib/0.8.x/Utils.sol";
 import "./interface/0.8.x/IGovToken.sol";
 
 contract Governor is
     SystemV2,
     Initializable,
-    Protectable,
     GovernorUpgradeable,
     GovernorSettingsUpgradeable,
     GovernorCompatibilityBravoUpgradeable,
@@ -74,9 +72,6 @@ contract Governor is
 
         // Governor => Timelock => GovHub => system contracts
         whitelistTargets[GOV_HUB_ADDR] = true;
-
-        // Different address will be set depending on the environment
-        __Protectable_init_unchained(0x08E68Ec70FA3b629784fDB28887e206ce8561E08);
     }
 
     /*----------------- external functions -----------------*/
@@ -94,8 +89,6 @@ contract Governor is
     )
         public
         override(GovernorUpgradeable, GovernorCompatibilityBravoUpgradeable, IGovernorUpgradeable)
-        whenNotPaused
-        notInBlackList
         returns (uint256)
     {
         _checkAndStartPropose();
@@ -133,8 +126,6 @@ contract Governor is
     )
         public
         override(GovernorTimelockControlUpgradeable, IGovernorTimelockUpgradeable)
-        whenNotPaused
-        notInBlackList
         returns (uint256 proposalId)
     {
         for (uint256 i = 0; i < targets.length; i++) {
@@ -194,11 +185,6 @@ contract Governor is
             uint64 newMinPeriodAfterQuorum = value.bytesToUint64(8);
             if (newMinPeriodAfterQuorum == 0 || newMinPeriodAfterQuorum > 2 days) revert InvalidValue(key, value);
             _setLateQuorumVoteExtension(newMinPeriodAfterQuorum);
-        } else if (key.compareStrings("governorProtector")) {
-            if (value.length != 20) revert InvalidValue(key, value);
-            address newGovernorProtector = value.bytesToAddress(20);
-            if (newGovernorProtector == address(0)) revert InvalidValue(key, value);
-            _setProtector(newGovernorProtector);
         } else {
             revert UnknownParam(key, value);
         }
@@ -284,7 +270,7 @@ contract Governor is
         uint256[] memory values,
         bytes[] memory calldatas,
         bytes32 descriptionHash
-    ) internal override(GovernorUpgradeable, GovernorTimelockControlUpgradeable) whenNotPaused notInBlackList {
+    ) internal override(GovernorUpgradeable, GovernorTimelockControlUpgradeable) {
         for (uint256 i = 0; i < targets.length; i++) {
             if (!whitelistTargets[targets[i]]) revert NotWhitelisted();
         }
@@ -310,8 +296,6 @@ contract Governor is
     )
         internal
         override(GovernorUpgradeable, GovernorPreventLateQuorumUpgradeable)
-        whenNotPaused
-        notInBlackList
         returns (uint256)
     {
         return GovernorPreventLateQuorumUpgradeable._castVote(proposalId, account, support, reason, params);

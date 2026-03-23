@@ -24,7 +24,6 @@ interface MiniValidators {
         string details;
     }
 
-    error AlreadyPaused();
     error AlreadySlashed();
     error ConsensusAddressExpired();
     error DelegationAmountTooSmall();
@@ -32,7 +31,6 @@ interface MiniValidators {
     error DuplicateConsensusAddress();
     error DuplicateMoniker();
     error DuplicateVoteAddress();
-    error InBlackList();
     error InvalidAgent();
     error InvalidBlockHash();
     error InvalidBlockNumber();
@@ -51,10 +49,8 @@ interface MiniValidators {
     error MiniValidatorNotExisted();
     error MiniValidatorNotJailed();
     error NoMoreFelonyAllowed();
-    error NotPaused();
     error NumOfMiniValidatorsReached();
     error OnlyCoinbase();
-    error OnlyProtector();
     error OnlySelfDelegation();
     error OnlySystemContract(address systemContract);
     error OnlyZeroGasPrice();
@@ -70,7 +66,6 @@ interface MiniValidators {
 
     event ActiveMiniValidatorsUpdated();
     event AgentChanged(address indexed operatorAddress, address indexed oldAgent, address indexed newAgent);
-    event BlackListed(address indexed target);
     event Claimed(address indexed operatorAddress, address indexed delegator, uint256 x1Amount);
     event CommissionRateEdited(address indexed operatorAddress, uint64 newCommissionRate);
     event ConsensusAddressEdited(address indexed operatorAddress, address indexed newConsensusAddress);
@@ -90,8 +85,6 @@ interface MiniValidators {
     );
     event MiniValidatorUnjailed(address indexed operatorAddress);
     event ParamChange(string key, bytes value);
-    event Paused();
-    event ProtectorChanged(address indexed oldProtector, address indexed newProtector);
     event Redelegated(
         address indexed srcValidator,
         address indexed dstValidator,
@@ -100,12 +93,10 @@ interface MiniValidators {
         uint256 newShares,
         uint256 x1Amount
     );
-    event Resumed();
     event RewardDistributeFailed(address indexed operatorAddress, bytes failReason);
     event RewardDistributed(address indexed operatorAddress, uint256 reward);
     event RewardWithdrawn(address indexed operatorAddress, uint256 amount);
     event StakeCreditInitialized(address indexed operatorAddress, address indexed creditContract);
-    event UnBlackListed(address indexed target);
     event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 x1Amount);
     event VoteAddressEdited(address indexed operatorAddress, bytes newVoteAddress);
 
@@ -117,9 +108,7 @@ interface MiniValidators {
     function LOCK_AMOUNT() external view returns (uint256);
     function REDELEGATE_FEE_RATE_BASE() external view returns (uint256);
     function VALIDATION_GRACE_BLOCKS() external view returns (uint256);
-    function addToBlackList(address account) external;
     function agentToOperator(address) external view returns (address);
-    function blackList(address) external view returns (bool);
     function claim(address operatorAddress, uint256 requestNumber) external;
     function claimBatch(address[] memory operatorAddresses, uint256[] memory requestNumbers) external;
     function commitValidation(uint256 height, bytes32 blockHash, bytes memory signature) external;
@@ -171,7 +160,6 @@ interface MiniValidators {
     function getMiniValidatorsCount() external view returns (uint256);
     function getNumOfInitialMiniValidators() external view returns (uint256);
     function getNumOfMiniValidators() external view returns (uint256);
-    function getProtector() external view returns (address);
     function getSkippedValidations(uint256 from, uint256 to) external view returns (uint256[] memory);
     function getValidationMessage(uint256 height, bytes32 blockHash) external pure returns (bytes32);
     function initNumOfMiniValidators() external view returns (uint256);
@@ -180,7 +168,6 @@ interface MiniValidators {
     function isDelegationEnabled() external view returns (bool);
     function isInitialMiniValidator(address operatorAddress) external view returns (bool);
     function isMiniValidatorLocked(address operatorAddress) external view returns (bool);
-    function isPaused() external view returns (bool);
     function isSlashingEnabled() external view returns (bool);
     function lastSetUpdateHeight() external view returns (uint256);
     function lastValidationHeight() external view returns (uint256);
@@ -197,12 +184,9 @@ interface MiniValidators {
     function numUpdateIncrement() external view returns (uint256);
     function numUpdateInterval() external view returns (uint256);
     function numUpdateStartBlock() external view returns (uint256);
-    function pause() external;
     function redelegate(address srcMiniValidator, address dstMiniValidator, uint256 shares, bool delegateVotePower)
         external;
     function redelegateFeeRate() external view returns (uint256);
-    function removeFromBlackList(address account) external;
-    function resume() external;
     function syncGovToken(address[] memory operatorAddresses, address account) external;
     function transferGasLimit() external view returns (uint256);
     function unbondPeriod() external view returns (uint256);

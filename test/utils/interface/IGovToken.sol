@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.10;
 
-interface GovToken {
+library ERC20VotesUpgradeable {
     struct Checkpoint {
         uint32 fromBlock;
         uint224 votes;
     }
+}
 
+interface GovToken {
     error ApproveNotAllowed();
     error BurnNotAllowed();
     error InvalidValue(string key, bytes value);
@@ -24,16 +26,14 @@ interface GovToken {
     event ParamChange(string key, bytes value);
     event Transfer(address indexed from, address indexed to, uint256 value);
 
-    function BC_FUSION_CHANNELID() external view returns (uint8);
     function CLOCK_MODE() external view returns (string memory);
     function DOMAIN_SEPARATOR() external view returns (bytes32);
-    function STAKING_CHANNELID() external view returns (uint8);
     function allowance(address owner, address spender) external view returns (uint256);
     function approve(address spender, uint256 amount) external returns (bool);
     function balanceOf(address account) external view returns (uint256);
     function burn(uint256) external pure;
     function burnFrom(address, uint256) external pure;
-    function checkpoints(address account, uint32 pos) external view returns (Checkpoint memory);
+    function checkpoints(address account, uint32 pos) external view returns (ERC20VotesUpgradeable.Checkpoint memory);
     function clock() external view returns (uint48);
     function decimals() external view returns (uint8);
     function decreaseAllowance(address spender, uint256 subtractedValue) external returns (bool);
@@ -62,15 +62,8 @@ interface GovToken {
     function name() external view returns (string memory);
     function nonces(address owner) external view returns (uint256);
     function numCheckpoints(address account) external view returns (uint32);
-    function permit(
-        address owner,
-        address spender,
-        uint256 value,
-        uint256 deadline,
-        uint8 v,
-        bytes32 r,
-        bytes32 s
-    ) external;
+    function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
+        external;
     function symbol() external view returns (string memory);
     function sync(address stakeCredit, address account) external;
     function syncBatch(address[] memory stakeCredits, address account) external;
