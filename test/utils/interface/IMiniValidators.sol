@@ -187,7 +187,6 @@ interface MiniValidators {
     function redelegate(address srcMiniValidator, address dstMiniValidator, uint256 shares, bool delegateVotePower)
         external;
     function redelegateFeeRate() external view returns (uint256);
-    function syncGovToken(address[] memory operatorAddresses, address account) external;
     function transferGasLimit() external view returns (uint256);
     function unbondPeriod() external view returns (uint256);
     function undelegate(address operatorAddress, uint256 shares) external;

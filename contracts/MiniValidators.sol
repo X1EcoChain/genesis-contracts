@@ -10,7 +10,6 @@ import "@openzeppelin/contracts/utils/Strings.sol";
 import "./SystemV2.sol";
 import "./extension/StorageGap.sol";
 import "./interface/0.8.x/IValidatorSet.sol";
-import "./interface/0.8.x/IGovToken.sol";
 import "./interface/0.8.x/IStakeHub.sol";
 import "./interface/0.8.x/IStakeCreditMini.sol";
 import "./interface/0.8.x/ISlashIndicator.sol";
@@ -512,8 +511,6 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         emit MiniValidatorCreated(consensusAddress, operatorAddress, creditContract);
         emit Delegated(operatorAddress, operatorAddress, delegation, delegation);
         emit Delegated(operatorAddress, DEAD_ADDRESS, LOCK_AMOUNT, LOCK_AMOUNT);
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(creditContract, operatorAddress);
     }
 
     /**
@@ -665,8 +662,6 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         if (delegator == operatorAddress) {
             _checkValidatorSelfDelegation(operatorAddress);
         }
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, delegator);
     }
 
     /**
@@ -710,10 +705,6 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         address[] memory stakeCredits = new address[](2);
         stakeCredits[0] = srcValInfo.creditContract;
         stakeCredits[1] = dstValInfo.creditContract;
-        // IGovToken(GOV_TOKEN_ADDR).syncBatch(stakeCredits, delegator);
-        // if (delegateVotePower) {
-            // IGovToken(GOV_TOKEN_ADDR).delegateVote(delegator, dstMiniValidator);
-        // }
     }
 
     /**
@@ -749,27 +740,6 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         if (valInfo.operatorAddress != operatorAddress || valInfo.creditContract == address(0)) revert InvalidMiniValidator();
         uint256 amount = IStakeCreditMini(valInfo.creditContract).withdrawReward();
         emit RewardWithdrawn(operatorAddress, amount);
-    }
-
-    /**
-     * @dev Sync the gov tokens of mini validators in operatorAddresses
-     * @param operatorAddresses the operator addresses of the mini validators
-     * @param account the account to sync gov tokens to
-     */
-    function syncGovToken(
-        address[] calldata operatorAddresses,
-        address account
-    ) external {
-        uint256 _length = operatorAddresses.length;
-        address[] memory stakeCredits = new address[](_length);
-        address credit;
-        for (uint256 i = 0; i < _length; ++i) {
-            if (!_miniValidatorSet.contains(operatorAddresses[i])) revert MiniValidatorNotExisted();
-            credit = _miniValidators[operatorAddresses[i]].creditContract;
-            stakeCredits[i] = credit;
-        }
-
-        IGovToken(GOV_TOKEN_ADDR).syncBatch(stakeCredits, account);
     }
 
     /*----------------- system functions -----------------*/
@@ -884,8 +854,6 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
 
         IStakeCreditMini(valInfo.creditContract).distributeReward{ value: validation.reward }();
         emit RewardDistributed(operatorAddress, validation.reward);
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**
@@ -902,8 +870,6 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         _jailMiniValidator(valInfo, jailUntil);
 
         emit MiniValidatorSlashed(miniValidator, jailUntil, 0, SlashType.DownTime);
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**
@@ -918,8 +884,6 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         _jailMiniValidator(valInfo, jailUntil);
 
         emit MiniValidatorSlashed(miniValidator, jailUntil, 0, SlashType.Misdemeanor);
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
     }
 
     /**
@@ -939,8 +903,6 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         _jailMiniValidator(valInfo, jailUntil);
 
         emit MiniValidatorSlashed(miniValidator, jailUntil, 0, SlashType.Felony);
-
-        // IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, miniValidator);
     }
 
     /**
