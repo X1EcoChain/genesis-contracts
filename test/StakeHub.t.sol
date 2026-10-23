@@ -182,6 +182,40 @@ contract StakeHubTest is Deployer {
         vm.stopPrank();
     }
 
+    function testRedelegateMinimum() public {
+        (address src,, address srcCredit,) = _createValidator(250_000 ether);
+        vm.roll(stakeHub.numUpdateStartBlock() + 3 * stakeHub.numUpdateInterval());
+        (address dst,, address dstCredit,) = _createValidator(250_000 ether);
+        _updateParamByGovHub("isDelegationEnabled", abi.encode(true), STAKE_HUB_ADDR);
+        address user = _getNextUserAddress();
+        uint256 minimum = stakeHub.minDelegationX1Change();
+        uint256 base = stakeHub.REDELEGATE_FEE_RATE_BASE();
+        // Smallest gross amount that leaves exactly the minimum after the fee.
+        uint256 amount = (minimum - 1) * base / (base - stakeHub.redelegateFeeRate()) + 1;
+
+        vm.startPrank(user);
+        stakeHub.delegate{ value: 3 * amount }(src, false);
+        uint256 sourceBalance = srcCredit.balance;
+        uint256 destinationBalance = dstCredit.balance;
+        uint256 sharesBefore = IStakeCredit(srcCredit).balanceOf(user);
+        vm.expectRevert(StakeHub.DelegationAmountTooSmall.selector);
+        stakeHub.redelegate(src, dst, amount - 1, false);
+        assertEq(IStakeCredit(srcCredit).balanceOf(user), sharesBefore);
+        assertEq(srcCredit.balance, sourceBalance);
+        assertEq(dstCredit.balance, destinationBalance);
+
+        vm.expectCall(dstCredit, minimum, abi.encodeWithSelector(StakeCredit.delegate.selector, user));
+        stakeHub.redelegate(src, dst, amount, false);
+        assertGt(IStakeCredit(dstCredit).balanceOf(user), 0);
+        vm.stopPrank();
+
+        // With no fee, transferring the minimum itself remains valid.
+        _updateParamByGovHub("redelegateFeeRate", abi.encode(uint256(0)), STAKE_HUB_ADDR);
+        vm.expectCall(dstCredit, minimum, abi.encodeWithSelector(StakeCredit.delegate.selector, user));
+        vm.prank(user);
+        stakeHub.redelegate(src, dst, minimum, false);
+    }
+
     function testUndelegate() public {
         (address validator,, address credit,) = _createValidator(250_000 ether);
         vm.startPrank(validator);

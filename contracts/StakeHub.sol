@@ -600,6 +600,8 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         if ((!isDelegationEnabled || dstValInfo.jailed) && delegator != dstValidator) revert OnlySelfDelegation();
 
         uint256 x1Amount = IStakeCredit(srcValInfo.creditContract).unbond(delegator, shares);
+        uint256 feeCharge = x1Amount * redelegateFeeRate / REDELEGATE_FEE_RATE_BASE;
+        x1Amount -= feeCharge;
         if (x1Amount < minDelegationX1Change) revert DelegationAmountTooSmall();
         // check if the srcValidator has enough self delegation
         if (
@@ -609,11 +611,9 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
             revert SelfDelegationNotEnough();
         }
 
-        uint256 feeCharge = x1Amount * redelegateFeeRate / REDELEGATE_FEE_RATE_BASE;
         (bool success,) = dstValInfo.creditContract.call{ value: feeCharge }("");
         if (!success) revert TransferFailed();
 
-        x1Amount -= feeCharge;
         uint256 newShares = IStakeCredit(dstValInfo.creditContract).delegate{ value: x1Amount }(delegator);
         emit Redelegated(srcValidator, dstValidator, delegator, shares, newShares, x1Amount);
 

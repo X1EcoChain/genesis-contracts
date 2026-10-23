@@ -146,9 +146,9 @@ contract UnbondSlashingTest is Deployer {
         address user = _getNextUserAddress();
         vm.startPrank(user);
         stakeHub.delegate{ value: 5 ether }(operator, false);
-        stakeHub.redelegate(operator, destination, 1 ether, false);
+        stakeHub.redelegate(operator, destination, 2 ether, false);
         vm.stopPrank();
-        assertEq(pool.getPooledX1(user), 4 ether);
+        assertEq(pool.getPooledX1(user), 3 ether);
         assertGt(StakeCredit(payable(destinationCredit)).getPooledX1(user), 0);
     }
 
