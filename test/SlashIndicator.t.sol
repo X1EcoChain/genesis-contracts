@@ -300,6 +300,7 @@ contract SlashIndicatorTest is Deployer {
             bytes memory value = bytes(hex"0000000000000000000000000000000000000000000000000000000000000001");
             _updateParamByGovHub(key, value, address(slashIndicator));
         }
+        _updateParamByGovHub("addOperator", abi.encodePacked(SLASH_CONTRACT_ADDR), SYSTEM_REWARD_ADDR);
 
         (
             address[] memory operatorAddrs,

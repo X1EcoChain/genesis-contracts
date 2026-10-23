@@ -8,6 +8,7 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "./SystemV2.sol";
 import "./extension/StorageGap.sol";
 import "./interface/0.8.x/IValidatorSet.sol";
+import "./interface/0.8.x/ISlashIndicator.sol";
 import "./interface/0.8.x/IGovToken.sol";
 import "./interface/0.8.x/IStakeCredit.sol";
 import "./lib/0.8.x/Utils.sol";
@@ -164,6 +165,11 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
     // mapping from a validator's operator address to an array of their registered NodeIDs,
     // where each NodeID is stored as a fixed 32-byte value.
     mapping(address => bytes32[]) private validatorNodeIDs;
+
+    // Inclusive block deadlines, fixed at rotation using the evidence scope.
+    // Keep the existing expiration mappings as timestamps for compatibility.
+    mapping(address => uint256) public consensusSlashUntil;
+    mapping(bytes => uint256) public voteSlashUntil;
 
     /*----------------- structs and events -----------------*/
     struct StakeMigrationPackage {
@@ -418,6 +424,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
 
         consensusExpiration[valInfo.consensusAddress] = block.timestamp;
+        consensusSlashUntil[valInfo.consensusAddress] = _keySlashDeadline();
         valInfo.consensusAddress = newConsensusAddress;
         valInfo.updateTime = block.timestamp;
         consensusToOperator[newConsensusAddress] = operatorAddress;
@@ -484,6 +491,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         if (valInfo.updateTime + BREATHE_BLOCK_INTERVAL > block.timestamp) revert UpdateTooFrequently();
 
         voteExpiration[valInfo.voteAddress] = block.timestamp;
+        voteSlashUntil[valInfo.voteAddress] = _keySlashDeadline();
         valInfo.voteAddress = newVoteAddress;
         valInfo.updateTime = block.timestamp;
         voteToOperator[newVoteAddress] = operatorAddress;
@@ -713,11 +721,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         if (_felonyMap[index] >= maxFelonyBetweenBreatheBlock) revert NoMoreFelonyAllowed();
         _felonyMap[index] += 1;
 
-        // check if the voteAddress has already expired
-        if (voteExpiration[voteAddress] != 0 && voteExpiration[voteAddress] + BREATHE_BLOCK_INTERVAL < block.timestamp)
-        {
-            revert VoteAddressExpired();
-        }
+        if (_isKeyExpired(voteSlashUntil[voteAddress], voteExpiration[voteAddress])) revert VoteAddressExpired();
 
         // slash
         (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(operatorAddress, SlashType.MaliciousVote);
@@ -745,11 +749,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         if (_felonyMap[index] >= maxFelonyBetweenBreatheBlock) revert NoMoreFelonyAllowed();
         _felonyMap[index] += 1;
 
-        // check if the consensusAddress has already expired
-        if (
-            consensusExpiration[consensusAddress] != 0
-                && consensusExpiration[consensusAddress] + BREATHE_BLOCK_INTERVAL < block.timestamp
-        ) {
+        if (_isKeyExpired(consensusSlashUntil[consensusAddress], consensusExpiration[consensusAddress])) {
             revert ConsensusAddressExpired();
         }
 
@@ -762,6 +762,22 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         emit ValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.DoubleSign);
 
         IGovToken(GOV_TOKEN_ADDR).sync(valInfo.creditContract, operatorAddress);
+    }
+
+    // Governance changes to the evidence scope apply to subsequent rotations;
+    // a retired key's fixed deadline must not be extended or revived.
+    function _keySlashDeadline() private view returns (uint256) {
+        ISlashIndicator indicator = ISlashIndicator(SLASH_CONTRACT_ADDR);
+        uint256 scope = indicator.felonySlashScope();
+        if (scope == 0) scope = indicator.INIT_FELONY_SLASH_SCOPE();
+        return block.number + scope;
+    }
+
+    function _isKeyExpired(uint256 slashUntil, uint256 rotationTimestamp) private view returns (bool) {
+        if (slashUntil != 0) return block.number > slashUntil;
+        // Pre-upgrade rotations have no recorded block deadline. Preserve their
+        // previous expiry instead of guessing a height or reviving retired keys.
+        return rotationTimestamp != 0 && block.timestamp > rotationTimestamp + BREATHE_BLOCK_INTERVAL;
     }
 
     /**

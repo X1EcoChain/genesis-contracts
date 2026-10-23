@@ -110,6 +110,8 @@ interface StakeHub {
     function claim(address operatorAddress, uint256 requestNumber) external;
     function claimBatch(address[] memory operatorAddresses, uint256[] memory requestNumbers) external;
     function consensusExpiration(address) external view returns (uint256);
+    function consensusSlashUntil(address) external view returns (uint256);
+    function voteSlashUntil(bytes calldata) external view returns (uint256);
     function consensusToOperator(address) external view returns (address);
     function createValidator(
         address consensusAddress,

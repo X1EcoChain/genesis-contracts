@@ -235,8 +235,12 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
 
         // Basic check
         require(
-            _evidence.voteA.tarNum + felonySlashScope > block.number
-                && _evidence.voteB.tarNum + felonySlashScope > block.number,
+            _evidence.voteA.tarNum < block.number && _evidence.voteB.tarNum < block.number,
+            "target block not in the past"
+        );
+        require(
+            block.number - _evidence.voteA.tarNum <= felonySlashScope
+                && block.number - _evidence.voteB.tarNum <= felonySlashScope,
             "target block too old"
         );
         require(
@@ -256,10 +260,11 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
             "no violation of vote rules"
         );
 
-        // check voteAddr to protect validators from being slashed for old voteAddr
+        // Current/previous elected sets can drop a rotated key before its grace
+        // period ends. StakeHub enforces the key's separate rotation deadline.
         require(
-            IValidatorSet(VALIDATOR_CONTRACT_ADDR).isMonitoredForMaliciousVote(_evidence.voteAddr),
-            "voteAddr is not found"
+            IStakeHub(STAKE_HUB_ADDR).voteToOperator(_evidence.voteAddr) != address(0),
+            "validator not migrated"
         );
 
         // BLS verification
@@ -314,7 +319,8 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
             evidenceHeight := mload(add(output, 0x34))
         }
         require(IStakeHub(STAKE_HUB_ADDR).consensusToOperator(signer) != address(0), "validator not migrated");
-        require(evidenceHeight + felonySlashScope >= block.number, "evidence too old");
+        require(evidenceHeight < block.number, "evidence block not in the past");
+        require(block.number - evidenceHeight <= felonySlashScope, "evidence too old");
 
         // reward sender and felony validator
         IStakeHub(STAKE_HUB_ADDR).doubleSignSlash(signer);
