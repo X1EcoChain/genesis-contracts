@@ -1377,7 +1377,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
     }
 
     function _dex563MsgSender() internal view returns (address) {
-        if (consensusToOperator[msg.sender] != address(0)) {
+        if (consensusToOperator[msg.sender] != address(0) && consensusExpiration[msg.sender] == 0) {
             return consensusToOperator[msg.sender];
         }
 

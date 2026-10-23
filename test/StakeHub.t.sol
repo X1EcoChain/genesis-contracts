@@ -710,6 +710,52 @@ contract StakeHubTest is Deployer {
         vm.stopPrank();
     }
 
+    function testNodeIDsAfterRotation() public {
+        (address operator, address oldConsensus,,) = _createValidator(250_000 ether);
+        address newConsensus = _getNextUserAddress();
+        address agent = _getNextUserAddress();
+        vm.prank(operator);
+        stakeHub.updateAgent(agent);
+
+        bytes32[] memory ids = new bytes32[](1);
+        ids[0] = keccak256("node");
+        vm.prank(oldConsensus);
+        stakeHub.addNodeIDs(ids);
+
+        vm.warp(block.timestamp + stakeHub.BREATHE_BLOCK_INTERVAL() + 1);
+        vm.prank(operator);
+        stakeHub.editConsensusAddress(newConsensus);
+        assertEq(stakeHub.consensusToOperator(oldConsensus), operator);
+
+        bytes32[] memory extraIDs = new bytes32[](1);
+        extraIDs[0] = keccak256("extra node");
+        vm.startPrank(oldConsensus);
+        vm.expectRevert(StakeHub.ValidatorNotExisted.selector);
+        stakeHub.addNodeIDs(extraIDs);
+        vm.expectRevert(StakeHub.ValidatorNotExisted.selector);
+        stakeHub.removeNodeIDs(new bytes32[](0));
+        vm.stopPrank();
+
+        address[] memory operators = new address[](1);
+        operators[0] = operator;
+        (address[] memory consensus, bytes32[][] memory nodeIDs) = stakeHub.getNodeIDs(operators);
+        assertEq(consensus[0], newConsensus);
+        assertEq(nodeIDs[0].length, 1);
+        assertEq(nodeIDs[0][0], ids[0]);
+
+        vm.prank(newConsensus);
+        stakeHub.removeNodeIDs(new bytes32[](0));
+        vm.prank(agent);
+        stakeHub.addNodeIDs(ids);
+        vm.prank(operator);
+        stakeHub.removeNodeIDs(new bytes32[](0));
+        vm.prank(newConsensus);
+        stakeHub.addNodeIDs(ids);
+        (, nodeIDs) = stakeHub.getNodeIDs(operators);
+        assertEq(nodeIDs[0].length, 1);
+        assertEq(nodeIDs[0][0], ids[0]);
+    }
+
     function testGetNodeIDs() public {
          // Set maxNodeIDs through governance
          uint256 currentMaxNodeIDs = stakeHub.maxNodeIDs();
