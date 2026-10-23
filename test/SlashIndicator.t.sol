@@ -337,10 +337,28 @@ contract SlashIndicatorTest is Deployer {
         evidence.voteB = voteB;
         evidence.voteAddr = voteAddrs[0];
 
+        // Only 10 X1 of self-stake remain, so the reward stays below the cap.
+        StakeCredit pool = StakeCredit(payable(stakeHub.getValidatorCreditContract(operatorAddrs[0])));
+        uint256 selfStake = pool.getPooledX1(operatorAddrs[0]);
+        vm.prank(STAKE_HUB_ADDR);
+        pool.slash(selfStake - 10 ether);
+        vm.deal(SYSTEM_REWARD_ADDR, 1 ether);
+        uint256 reporterBefore = relayer.balance;
+
         vm.expectEmit(true, false, false, false, address(stakeHub));
         emit ValidatorSlashed(operatorAddrs[0], 0, 0, 2); // only check operator address
         vm.prank(relayer);
         slashIndicator.submitFinalityViolationEvidence(evidence);
+        assertEq(relayer.balance - reporterBefore, 2.2 ether);
+        assertEq(SYSTEM_REWARD_ADDR.balance, 8.8 ether);
+        assertFalse(validatorSet.isCurrentValidator(consensusAddrs[0]));
+
+        // A rejected slash must not pay the reporter again.
+        vm.expectRevert(StakeHub.AlreadySlashed.selector);
+        vm.prank(relayer);
+        slashIndicator.submitFinalityViolationEvidence(evidence);
+        assertEq(relayer.balance - reporterBefore, 2.2 ether);
+        assertEq(SYSTEM_REWARD_ADDR.balance, 8.8 ether);
     }
 
     function _calcIncoming(uint256 value) internal view returns (uint256 incoming) {

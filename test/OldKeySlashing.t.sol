@@ -42,7 +42,11 @@ contract OldKeySlashingTest is Deployer {
 
         uint256 beforeBalance = credit.balance;
         _doubleSign(oldConsensus, start + 5);
+        vm.deal(SYSTEM_REWARD_ADDR, 0);
+        uint256 reporterBefore = address(this).balance;
         slashIndicator.submitFinalityViolationEvidence(_evidence(start + 5, start + 5));
+        assertEq(address(this).balance - reporterBefore, 5 ether);
+        assertEq(SYSTEM_REWARD_ADDR.balance, 195 ether);
         assertEq(beforeBalance - credit.balance, 2 * stakeHub.felonySlashAmount());
         (, bool jailed,) = stakeHub.getValidatorBasicInfo(operator);
         assertTrue(jailed);

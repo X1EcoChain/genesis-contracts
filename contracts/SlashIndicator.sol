@@ -274,19 +274,20 @@ contract SlashIndicator is ISlashIndicator, System, IParamSubscriber {
             "verify signature failed"
         );
 
-        // reward sender and felony validator if validator found
+        // Apply felony if the vote key is still in the living set.
         (address[] memory vals, bytes[] memory voteAddrs) =
             IValidatorSet(VALIDATOR_CONTRACT_ADDR).getLivingValidators();
         for (uint256 i; i < voteAddrs.length; ++i) {
             if (BytesLib.equal(voteAddrs[i], _evidence.voteAddr)) {
-                uint256 amount = (address(SYSTEM_REWARD_ADDR).balance * felonySlashRewardRatio) / 100;
-                ISystemReward(SYSTEM_REWARD_ADDR).claimRewards(msg.sender, amount);
                 IValidatorSet(VALIDATOR_CONTRACT_ADDR).felony(vals[i]);
                 break;
             }
         }
 
         IStakeHub(STAKE_HUB_ADDR).maliciousVoteSlash(_evidence.voteAddr);
+
+        uint256 amount = (address(SYSTEM_REWARD_ADDR).balance * felonySlashRewardRatio) / 100;
+        ISystemReward(SYSTEM_REWARD_ADDR).claimRewards(msg.sender, amount);
     }
 
     function submitDoubleSignEvidence(bytes memory header1, bytes memory header2) public onlyInit {
