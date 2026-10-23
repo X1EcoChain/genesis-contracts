@@ -1309,7 +1309,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
     function _jailValidator(Validator storage valInfo, uint256 jailUntil) internal {
         // keep the last eligible validator
         bool isLast = (numOfJailed >= _validatorSet.length() - 1);
-        if (isLast) {
+        if (isLast && !valInfo.jailed) {
             // If staking channel is closed, then BC-fusion is finished and we should keep the last eligible validator here
             emit ValidatorEmptyJailed(valInfo.operatorAddress);
             return;

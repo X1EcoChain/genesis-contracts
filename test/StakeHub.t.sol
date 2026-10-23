@@ -847,4 +847,44 @@ contract StakeHubTest is Deployer {
         vm.roll(numUpdateStartBlock + 200 * numUpdateInterval);
         assertEq(stakeHub.getNumOfValidators(), stakeHub.maxNumOfValidators());
     }
+
+    function testJailLastValidator() public {
+        // The fixture already creates the initial validators. Jail all but one.
+        (address[] memory operators, address[] memory credits, uint256 totalLength) = stakeHub.getValidators(0, 0);
+        assertGt(totalLength, 1);
+        assertEq(stakeHub.numOfJailed(), 0);
+        uint256 initialJailUntil = block.timestamp + stakeHub.downtimeJailTime();
+
+        vm.startPrank(SLASH_CONTRACT_ADDR);
+        for (uint256 i; i < totalLength - 1; ++i) {
+            stakeHub.downtimeSlash(stakeHub.getValidatorConsensusAddress(operators[i]));
+            (, bool jailed, uint256 jailUntil) = stakeHub.getValidatorBasicInfo(operators[i]);
+            assertTrue(jailed);
+            assertEq(jailUntil, initialJailUntil);
+            assertEq(stakeHub.numOfJailed(), i + 1);
+        }
+
+        // Keep the last eligible validator unjailed, but still apply the economic slash.
+        {
+            uint256 lastIndex = totalLength - 1;
+            uint256 pooledBefore = IStakeCredit(credits[lastIndex]).totalPooledX1();
+            uint256 slashAmount = stakeHub.downtimeSlashAmount();
+            stakeHub.downtimeSlash(stakeHub.getValidatorConsensusAddress(operators[lastIndex]));
+
+            (, bool jailed, uint256 jailUntil) = stakeHub.getValidatorBasicInfo(operators[lastIndex]);
+            assertFalse(jailed, "last eligible validator must remain unjailed");
+            assertEq(jailUntil, 0);
+            assertEq(stakeHub.numOfJailed(), totalLength - 1);
+            assertEq(IStakeCredit(credits[lastIndex]).totalPooledX1(), pooledBefore - slashAmount);
+        }
+
+        // M-04: extend an existing jail even when only one eligible validator remains.
+        vm.warp(block.timestamp + 1 minutes);
+        stakeHub.downtimeSlash(stakeHub.getValidatorConsensusAddress(operators[0]));
+        (, bool stillJailed, uint256 extendedJailUntil) = stakeHub.getValidatorBasicInfo(operators[0]);
+        assertTrue(stillJailed);
+        assertEq(extendedJailUntil, initialJailUntil + 1 minutes, "existing jail must be extended");
+        assertEq(stakeHub.numOfJailed(), totalLength - 1, "re-jailing must not increment the count");
+        vm.stopPrank();
+    }
 }
