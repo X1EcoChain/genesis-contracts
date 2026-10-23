@@ -98,6 +98,8 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
     error ValidatorSetFull();
     // @notice signature: 0xb997f093
     error DelegationNotAllowed();
+    // @notice signature: 0xfd513a5c
+    error NoSlashableStake();
 
     /*----------------- storage -----------------*/
     uint8 private _receiveFundStatus;
@@ -170,6 +172,8 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
     // Keep the existing expiration mappings as timestamps for compatibility.
     mapping(address => uint256) public consensusSlashUntil;
     mapping(bytes => uint256) public voteSlashUntil;
+    // Shared activation height for pre-upgrade self-unbonding requests.
+    uint256 public selfUnbondingStartBlock;
 
     /*----------------- structs and events -----------------*/
     struct StakeMigrationPackage {
@@ -308,6 +312,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         numUpdateIncrement = 1;
         initNumOfValidators = 3;
         initializeTimestamp = block.timestamp;
+        selfUnbondingStartBlock = block.number;
     }
 
     /*----------------- external functions -----------------*/
@@ -552,11 +557,12 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
     function undelegate(
         address operatorAddress,
         uint256 shares
-    ) external validatorExist(operatorAddress) {
+    ) external {
         if (shares == 0) revert ZeroShares();
 
         address delegator = msg.sender;
         Validator memory valInfo = _validators[operatorAddress];
+        if (valInfo.creditContract == address(0)) revert ValidatorNotExisted();
 
         uint256 x1Amount = IStakeCredit(valInfo.creditContract).undelegate(delegator, shares);
         emit Undelegated(operatorAddress, delegator, shares, x1Amount);
@@ -693,8 +699,8 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         address consensusAddress
     ) external onlySlash {
         address operatorAddress = consensusToOperator[consensusAddress];
-        if (!_validatorSet.contains(operatorAddress)) revert ValidatorNotExisted(); // should never happen
         Validator storage valInfo = _validators[operatorAddress];
+        if (valInfo.creditContract == address(0)) revert ValidatorNotExisted();
 
         // slash
         uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(downtimeSlashAmount);
@@ -713,8 +719,8 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         bytes calldata voteAddress
     ) external onlySlash {
         address operatorAddress = voteToOperator[voteAddress];
-        if (!_validatorSet.contains(operatorAddress)) revert ValidatorNotExisted(); // should never happen
         Validator storage valInfo = _validators[operatorAddress];
+        if (valInfo.creditContract == address(0)) revert ValidatorNotExisted();
 
         uint256 index = block.timestamp / BREATHE_BLOCK_INTERVAL;
         // This is to prevent many honest validators being slashed at the same time because of implementation bugs
@@ -727,6 +733,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(operatorAddress, SlashType.MaliciousVote);
         if (!canSlash) revert AlreadySlashed();
         uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(felonySlashAmount);
+        if (valInfo.locked && slashAmount == 0) revert NoSlashableStake();
         _jailValidator(valInfo, jailUntil);
 
         emit ValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.MaliciousVote);
@@ -741,8 +748,8 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         address consensusAddress
     ) external onlySlash {
         address operatorAddress = consensusToOperator[consensusAddress];
-        if (!_validatorSet.contains(operatorAddress)) revert ValidatorNotExisted(); // should never happen
         Validator storage valInfo = _validators[operatorAddress];
+        if (valInfo.creditContract == address(0)) revert ValidatorNotExisted();
 
         uint256 index = block.timestamp / BREATHE_BLOCK_INTERVAL;
         // This is to prevent many honest validators being slashed at the same time because of implementation bugs
@@ -757,6 +764,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         (bool canSlash, uint256 jailUntil) = _checkFelonyRecord(operatorAddress, SlashType.DoubleSign);
         if (!canSlash) revert AlreadySlashed();
         uint256 slashAmount = IStakeCredit(valInfo.creditContract).slash(felonySlashAmount);
+        if (valInfo.locked && slashAmount == 0) revert NoSlashableStake();
         _jailValidator(valInfo, jailUntil);
 
         emit ValidatorSlashed(operatorAddress, jailUntil, slashAmount, SlashType.DoubleSign);
@@ -785,7 +793,10 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
      * @param value the value of the param
      */
     function updateParam(string calldata key, bytes calldata value) external onlyGov {
-        if (key.compareStrings("transferGasLimit")) {
+        if (key.compareStrings("activateSelfUnbonding")) {
+            if (value.length != 32 || value.bytesToUint256(32) != 1) revert InvalidValue(key, value);
+            if (selfUnbondingStartBlock == 0) selfUnbondingStartBlock = block.number;
+        } else if (key.compareStrings("transferGasLimit")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newTransferGasLimit = value.bytesToUint256(32);
             if (newTransferGasLimit < 2300 || newTransferGasLimit > 10_000) revert InvalidValue(key, value);
@@ -1303,6 +1314,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         uint256 requiredDelegation = isInitialValidator ? INITIAL_STAKE_AMOUNT : minSelfDelegationX1;
         if (IStakeCredit(valInfo.creditContract).getPooledX1(operatorAddress) < requiredDelegation) {
             _validatorSet.remove(operatorAddress);
+            if (valInfo.jailed) numOfJailed -= 1;
             valInfo.locked = true;
             valInfo.jailed = true;
             emit ValidatorLocked(operatorAddress);
@@ -1323,6 +1335,12 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
     }
 
     function _jailValidator(Validator storage valInfo, uint256 jailUntil) internal {
+        // Exited validators remain slashable, but are outside the eligible set
+        // and must not affect its jail counter or the last-validator check.
+        if (valInfo.locked) {
+            if (jailUntil > valInfo.jailUntil) valInfo.jailUntil = jailUntil;
+            return;
+        }
         // keep the last eligible validator
         bool isLast = (numOfJailed >= _validatorSet.length() - 1);
         if (isLast && !valInfo.jailed) {

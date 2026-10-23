@@ -39,6 +39,7 @@ interface StakeHub {
     error InvalidVoteAddress();
     error JailTimeNotExpired();
     error NoMoreFelonyAllowed();
+    error NoSlashableStake();
     error OnlyCoinbase();
     error OnlySelfDelegation();
     error OnlySystemContract(address systemContract);
@@ -166,6 +167,7 @@ interface StakeHub {
     function initNumOfValidators() external view returns (uint256);
     function initialize() external;
     function initializeTimestamp() external view returns (uint256);
+    function selfUnbondingStartBlock() external view returns (uint256);
     function isDelegationEnabled() external view returns (bool);
     function isValidatorLocked(address operatorAddress) external view returns (bool);
     function maliciousVoteSlash(bytes memory voteAddress) external;

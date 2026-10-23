@@ -6,5 +6,6 @@ interface IStakeHub {
     function LOCK_AMOUNT() external view returns (uint256);
     function BREATHE_BLOCK_INTERVAL() external view returns (uint256);
     function unbondPeriod() external view returns (uint256);
+    function selfUnbondingStartBlock() external view returns (uint256);
     function transferGasLimit() external view returns (uint256);
 }

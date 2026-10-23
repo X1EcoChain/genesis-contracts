@@ -19,6 +19,8 @@ interface StakeCredit {
     error OnlyZeroGasPrice();
     error OutOfBounds();
     error RequestExisted();
+    error SelfRedelegationNotAllowed();
+    error TooManySelfUnbondRequests();
     error TransferFailed();
     error TransferNotAllowed();
     error UnknownParam(string key, bytes value);
@@ -53,6 +55,7 @@ interface StakeCredit {
     function lockedX1s(address delegator, uint256 number) external view returns (uint256);
     function name() external view returns (string memory);
     function pendingUnbondRequest(address delegator) external view returns (uint256);
+    function MAX_SELF_UNBOND_REQUESTS() external view returns (uint256);
     function rewardRecord(uint256) external view returns (uint256);
     function slash(uint256 slashX1Amount) external returns (uint256);
     function symbol() external view returns (string memory);

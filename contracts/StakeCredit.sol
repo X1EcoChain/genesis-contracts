@@ -8,6 +8,7 @@ import "@openzeppelin/contracts-upgradeable/utils/structs/DoubleEndedQueueUpgrad
 
 import "./SystemV2.sol";
 import "./interface/0.8.x/IStakeHub.sol";
+import "./interface/0.8.x/ISlashIndicator.sol";
 
 contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC20Upgradeable {
     using CountersUpgradeable for CountersUpgradeable.Counter;
@@ -15,6 +16,7 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
 
     /*----------------- constants -----------------*/
     uint256 private constant COMMISSION_RATE_BASE = 10_000; // 100%
+    uint256 public constant MAX_SELF_UNBOND_REQUESTS = 32;
 
     /*----------------- errors -----------------*/
     // @notice signature: 0x2fe8dae9
@@ -41,6 +43,10 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     error NoClaimableUnbondRequest();
     // @notice signature: 0xb19e9115
     error RequestExisted();
+    // @notice signature: 0xf65d0244
+    error SelfRedelegationNotAllowed();
+    // @notice signature: 0x35480719
+    error TooManySelfUnbondRequests();
 
     /*----------------- storage -----------------*/
     address public validator; // validator's operator address
@@ -57,6 +63,8 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     mapping(uint256 => uint256) public rewardRecord;
     // day index => totalPooledX1
     mapping(uint256 => uint256) public totalPooledX1Record;
+
+    mapping(bytes32 => uint256) private _selfUnbondBlock;
 
     /*----------------- structs and events -----------------*/
     struct UnbondRequest {
@@ -114,6 +122,9 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     function undelegate(address delegator, uint256 shares) external onlyStakeHub returns (uint256 x1Amount) {
         if (shares == 0) revert ZeroShares();
         if (shares > balanceOf(delegator)) revert InsufficientBalance();
+        if (delegator == validator && _unbondRequestsQueue[validator].length() >= MAX_SELF_UNBOND_REQUESTS) {
+            revert TooManySelfUnbondRequests();
+        }
 
         // add to the queue
         x1Amount = _burnAndSync(delegator, shares);
@@ -125,6 +136,9 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
         if (_unbondRequests[hash].shares != 0) revert RequestExisted();
         _unbondRequests[hash] = request;
         _unbondRequestsQueue[delegator].pushBack(hash);
+        if (delegator == validator) {
+            _selfUnbondBlock[hash] = block.number;
+        }
     }
 
     /**
@@ -134,6 +148,8 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
      * @return x1Amount the amount of X1 unlocked
      */
     function unbond(address delegator, uint256 shares) external onlyStakeHub returns (uint256 x1Amount) {
+        // Self-stake must pass through the slashable unbonding queue.
+        if (delegator == validator) revert SelfRedelegationNotAllowed();
         if (shares == 0) revert ZeroShares();
         if (shares > balanceOf(delegator)) revert InsufficientBalance();
 
@@ -152,15 +168,21 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
         // number == 0 means claim all
         // number should not exceed the length of the queue
         if (_unbondRequestsQueue[delegator].length() == 0) revert NoUnbondRequest();
+        bool isSelf = delegator == validator;
+        if (isSelf && _unbondRequestsQueue[validator].length() > MAX_SELF_UNBOND_REQUESTS) {
+            revert TooManySelfUnbondRequests();
+        }
+        uint256 scope = isSelf ? _felonySlashScope() : 0;
         number = (number == 0 || number > _unbondRequestsQueue[delegator].length())
             ? _unbondRequestsQueue[delegator].length()
             : number;
 
         uint256 _totalX1Amount;
+        uint256 processed;
         while (number != 0) {
             bytes32 hash = _unbondRequestsQueue[delegator].front();
             UnbondRequest memory request = _unbondRequests[hash];
-            if (block.timestamp < request.unlockTime) {
+            if (block.timestamp < request.unlockTime || (isSelf && !_selfUnbondClaimable(hash, scope))) {
                 break;
             }
 
@@ -168,9 +190,13 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
             _unbondRequestsQueue[delegator].popFront();
 
             _totalX1Amount += request.x1Amount;
+            if (isSelf) delete _selfUnbondBlock[hash];
+            ++processed;
             --number;
         }
-        if (_totalX1Amount == 0) revert NoClaimableUnbondRequest();
+        if (processed == 0) revert NoClaimableUnbondRequest();
+        // Fully slashed requests still need to be removed from the FIFO queue.
+        if (_totalX1Amount == 0) return 0;
 
         uint256 _gasLimit = IStakeHub(STAKE_HUB_ADDR).transferGasLimit();
         (bool success,) = delegator.call{ gas: _gasLimit, value: _totalX1Amount }("");
@@ -209,11 +235,21 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     function slash(
         uint256 slashX1Amount
     ) external onlyStakeHub returns (uint256) {
+        uint256 length = _unbondRequestsQueue[validator].length();
+        if (length > MAX_SELF_UNBOND_REQUESTS) revert TooManySelfUnbondRequests();
         uint256 selfDelegation = balanceOf(validator);
         uint256 slashShares = getSharesByPooledX1(slashX1Amount);
 
         slashShares = slashShares > selfDelegation ? selfDelegation : slashShares;
         uint256 realSlashX1Amount = _burnAndSync(validator, slashShares);
+        for (uint256 i; i < length && realSlashX1Amount < slashX1Amount; ++i) {
+            bytes32 hash = _unbondRequestsQueue[validator].at(i);
+            UnbondRequest storage request = _unbondRequests[hash];
+            uint256 remaining = slashX1Amount - realSlashX1Amount;
+            uint256 amount = request.x1Amount < remaining ? request.x1Amount : remaining;
+            request.x1Amount -= amount;
+            realSlashX1Amount += amount;
+        }
 
         (bool success,) = SYSTEM_REWARD_ADDR.call{ value: realSlashX1Amount }("");
         if (!success) revert TransferFailed();
@@ -266,11 +302,14 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
         address delegator
     ) public view returns (uint256) {
         uint256 length = _unbondRequestsQueue[delegator].length();
+        bool isSelf = delegator == validator;
+        if (isSelf && length > MAX_SELF_UNBOND_REQUESTS) return 0;
+        uint256 scope = isSelf && length != 0 ? _felonySlashScope() : 0;
         uint256 count;
         for (uint256 i; i < length; ++i) {
             bytes32 hash = _unbondRequestsQueue[delegator].at(i);
             UnbondRequest memory request = _unbondRequests[hash];
-            if (block.timestamp >= request.unlockTime) {
+            if (block.timestamp >= request.unlockTime && (!isSelf || _selfUnbondClaimable(hash, scope))) {
                 ++count;
             } else {
                 break;
@@ -320,6 +359,18 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     }
 
     /*----------------- internal functions -----------------*/
+    function _selfUnbondClaimable(bytes32 hash, uint256 scope) private view returns (bool) {
+        uint256 height = _selfUnbondBlock[hash];
+        if (height == 0) height = IStakeHub(STAKE_HUB_ADDR).selfUnbondingStartBlock();
+        return height != 0 && block.number > height + scope;
+    }
+
+    function _felonySlashScope() private view returns (uint256 scope) {
+        ISlashIndicator indicator = ISlashIndicator(SLASH_CONTRACT_ADDR);
+        scope = indicator.felonySlashScope();
+        if (scope == 0) scope = indicator.INIT_FELONY_SLASH_SCOPE();
+    }
+
     function _bootstrapInitialHolder(
         uint256 initAmount
     ) internal onlyInitializing {

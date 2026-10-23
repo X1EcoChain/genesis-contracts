@@ -205,6 +205,7 @@ contract StakeHubTest is Deployer {
         // claim success
         uint256 stake = x1Amount + 250_000 ether;
         vm.warp(block.timestamp + 7 days);
+        vm.roll(block.number + slashIndicator.INIT_FELONY_SLASH_SCOPE() + 1);
         uint256 balanceBefore = validator.balance;
         vm.expectEmit(true, true, false, true, address(stakeHub));
         emit Claimed(validator, validator, stake / 2);
@@ -235,6 +236,7 @@ contract StakeHubTest is Deployer {
         assertEq(stakeHub.isValidatorLocked(validator), true);
 
         vm.warp(block.timestamp + 7 days);
+        vm.roll(block.number + slashIndicator.INIT_FELONY_SLASH_SCOPE() + 1);
         stakeHub.claim(validator, 0);
 
         // 2. delegate again
