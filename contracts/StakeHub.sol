@@ -804,7 +804,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         } else if (key.compareStrings("minSelfDelegationX1")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newMinSelfDelegationX1 = value.bytesToUint256(32);
-            if (newMinSelfDelegationX1 < 1000 ether || newMinSelfDelegationX1 > 100_000 ether) {
+            if (newMinSelfDelegationX1 < 1_000 ether || newMinSelfDelegationX1 > 100_000_000 ether) {
                 revert InvalidValue(key, value);
             }
             minSelfDelegationX1 = newMinSelfDelegationX1;
@@ -823,7 +823,7 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         } else if (key.compareStrings("unbondPeriod")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newUnbondPeriod = value.bytesToUint256(32);
-            if (newUnbondPeriod < 3 days || newUnbondPeriod > 30 days) revert InvalidValue(key, value);
+            if (newUnbondPeriod < 1 minutes || newUnbondPeriod > 30 days) revert InvalidValue(key, value);
             unbondPeriod = newUnbondPeriod;
         } else if (key.compareStrings("redelegateFeeRate")) {
             if (value.length != 32) revert InvalidValue(key, value);
@@ -852,12 +852,12 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         } else if (key.compareStrings("downtimeJailTime")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newDowntimeJailTime = value.bytesToUint256(32);
-            if (newDowntimeJailTime < 2 days || newDowntimeJailTime >= felonyJailTime) revert InvalidValue(key, value);
+            if (newDowntimeJailTime < 1 minutes || newDowntimeJailTime >= felonyJailTime) revert InvalidValue(key, value);
             downtimeJailTime = newDowntimeJailTime;
         } else if (key.compareStrings("felonyJailTime")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newFelonyJailTime = value.bytesToUint256(32);
-            if (newFelonyJailTime < 10 days || newFelonyJailTime <= downtimeJailTime) revert InvalidValue(key, value);
+            if (newFelonyJailTime < 1 minutes || newFelonyJailTime <= downtimeJailTime) revert InvalidValue(key, value);
             felonyJailTime = newFelonyJailTime;
         } else if (key.compareStrings("maxFelonyBetweenBreatheBlock")) {
             if (value.length != 32) revert InvalidValue(key, value);
@@ -877,12 +877,12 @@ contract StakeHub is SystemV2, Initializable, StorageGap {
         } else if (key.compareStrings("numUpdateStartBlock")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newnumUpdateStartBlock = value.bytesToUint256(32);
-            if (newnumUpdateStartBlock < 10_000) revert InvalidValue(key, value);
+            if (newnumUpdateStartBlock < 100) revert InvalidValue(key, value);
             numUpdateStartBlock = newnumUpdateStartBlock;
         } else if (key.compareStrings("numUpdateInterval")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newnumUpdateInterval = value.bytesToUint256(32);
-            if (newnumUpdateInterval < 10_000) revert InvalidValue(key, value);
+            if (newnumUpdateInterval < 10) revert InvalidValue(key, value);
             numUpdateInterval = newnumUpdateInterval;
         } else if (key.compareStrings("numUpdateIncrement")) {
             if (value.length != 32) revert InvalidValue(key, value);

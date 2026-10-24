@@ -751,7 +751,7 @@ contract ValidatorSet is IValidatorSet, System, IParamSubscriber {
             if (_numOfCabinets == 0) {
                 _numOfCabinets = INIT_NUM_OF_CABINETS;
             }
-            require(newMaxNumOfMaintaining < _numOfCabinets, "the maxNumOfMaintaining must be less than numOfCabinets");
+            require(newMaxNumOfMaintaining <= _numOfCabinets, "the maxNumOfMaintaining must not exceed numOfCabinets");
             maxNumOfMaintaining = newMaxNumOfMaintaining;
         } else if (Memory.compareStrings(key, "maintainSlashScale")) {
             require(value.length == 32, "length of maintainSlashScale mismatch");

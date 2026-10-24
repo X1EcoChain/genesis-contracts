@@ -163,7 +163,7 @@ contract Governor is
         if (key.compareStrings("votingDelay")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newVotingDelay = value.bytesToUint256(32);
-            if (newVotingDelay == 0 || newVotingDelay > 24 hours) revert InvalidValue(key, value);
+            if (newVotingDelay > 24 hours) revert InvalidValue(key, value);
             _setVotingDelay(newVotingDelay);
         } else if (key.compareStrings("votingPeriod")) {
             if (value.length != 32) revert InvalidValue(key, value);

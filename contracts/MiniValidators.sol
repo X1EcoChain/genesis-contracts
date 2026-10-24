@@ -316,7 +316,7 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         misdemeanorSlashAmount = 0 ether;
         downtimeJailTime = 2 minutes;
         felonyJailTime = 3 minutes;
-        misdemeanorJailTime = 1 hours;
+        misdemeanorJailTime = 2 minutes;
         maxFelonyBetweenBreatheBlock = 2;
         isSlashingEnabled = false;
         numUpdateStartBlock = 10_000_000;
@@ -937,12 +937,12 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         } else if (key.compareStrings("numUpdateStartBlock")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newnumUpdateStartBlock = value.bytesToUint256(32);
-            if (newnumUpdateStartBlock < 1_000) revert InvalidValue(key, value);
+            if (newnumUpdateStartBlock < 100) revert InvalidValue(key, value);
             numUpdateStartBlock = newnumUpdateStartBlock;
         } else if (key.compareStrings("numUpdateInterval")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newnumUpdateInterval = value.bytesToUint256(32);
-            if (newnumUpdateInterval < 1_000) revert InvalidValue(key, value);
+            if (newnumUpdateInterval < 10) revert InvalidValue(key, value);
             numUpdateInterval = newnumUpdateInterval;
         } else if (key.compareStrings("numUpdateIncrement")) {
             if (value.length != 32) revert InvalidValue(key, value);
@@ -952,7 +952,7 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         } else if (key.compareStrings("unbondPeriod")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newUnbondPeriod = value.bytesToUint256(32);
-            if (newUnbondPeriod < 3 days || newUnbondPeriod > 30 days) revert InvalidValue(key, value);
+            if (newUnbondPeriod < 1 minutes || newUnbondPeriod > 30 days) revert InvalidValue(key, value);
             unbondPeriod = newUnbondPeriod;
         } else if (key.compareStrings("redelegateFeeRate")) {
             if (value.length != 32) revert InvalidValue(key, value);
@@ -970,38 +970,38 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         } else if (key.compareStrings("downtimeSlashAmount")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newDowntimeSlashAmount = value.bytesToUint256(32);
-            if (newDowntimeSlashAmount < 5 ether || newDowntimeSlashAmount > felonySlashAmount) {
+            if (newDowntimeSlashAmount > felonySlashAmount) {
                 revert InvalidValue(key, value);
             }
             downtimeSlashAmount = newDowntimeSlashAmount;
         } else if (key.compareStrings("felonySlashAmount")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newFelonySlashAmount = value.bytesToUint256(32);
-            if (newFelonySlashAmount < 100 ether || newFelonySlashAmount <= downtimeSlashAmount) {
+            if (newFelonySlashAmount < downtimeSlashAmount) {
                 revert InvalidValue(key, value);
             }
             felonySlashAmount = newFelonySlashAmount;
         } else if (key.compareStrings("misdemeanorSlashAmount")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newMisdemeanorSlashAmount = value.bytesToUint256(32);
-            if (newMisdemeanorSlashAmount < 5 ether || newMisdemeanorSlashAmount > felonySlashAmount) {
+            if (newMisdemeanorSlashAmount > felonySlashAmount) {
                 revert InvalidValue(key, value);
             }
             misdemeanorSlashAmount = newMisdemeanorSlashAmount;
         } else if (key.compareStrings("downtimeJailTime")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newDowntimeJailTime = value.bytesToUint256(32);
-            if (newDowntimeJailTime < 2 days || newDowntimeJailTime >= felonyJailTime) revert InvalidValue(key, value);
+            if (newDowntimeJailTime < 1 minutes || newDowntimeJailTime >= felonyJailTime) revert InvalidValue(key, value);
             downtimeJailTime = newDowntimeJailTime;
         } else if (key.compareStrings("misdemeanorJailTime")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newMisdemeanorJailTime = value.bytesToUint256(32);
-            if (newMisdemeanorJailTime < 1 days || newMisdemeanorJailTime >= felonyJailTime) revert InvalidValue(key, value);
+            if (newMisdemeanorJailTime < 1 minutes || newMisdemeanorJailTime >= felonyJailTime) revert InvalidValue(key, value);
             misdemeanorJailTime = newMisdemeanorJailTime;
         } else if (key.compareStrings("felonyJailTime")) {
             if (value.length != 32) revert InvalidValue(key, value);
             uint256 newFelonyJailTime = value.bytesToUint256(32);
-            if (newFelonyJailTime < 10 days || newFelonyJailTime <= downtimeJailTime) revert InvalidValue(key, value);
+            if (newFelonyJailTime < 1 minutes || newFelonyJailTime <= downtimeJailTime) revert InvalidValue(key, value);
             felonyJailTime = newFelonyJailTime;
         } else if (key.compareStrings("maxFelonyBetweenBreatheBlock")) {
             if (value.length != 32) revert InvalidValue(key, value);
