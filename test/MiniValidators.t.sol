@@ -23,6 +23,37 @@ contract MiniValidatorsTest is Deployer {
         vm.mockCall(address(0x66), "", hex"01");
     }
 
+    function testJailLastValidator() public {
+        (address[] memory operators,, uint256 totalLength) = miniValidators.getMiniValidators(0, 0);
+        assertGt(totalLength, 1);
+        assertEq(miniValidators.numOfJailed(), 0);
+        uint256 initialJailUntil = block.timestamp + miniValidators.downtimeJailTime();
+
+        vm.startPrank(SLASH_CONTRACT_ADDR);
+        for (uint256 i; i < totalLength - 1; ++i) {
+            miniValidators.downtimeSlash(operators[i]);
+            (, bool jailed, uint256 jailUntil) = miniValidators.getMiniValidatorBasicInfo(operators[i]);
+            assertTrue(jailed);
+            assertEq(jailUntil, initialJailUntil);
+            assertEq(miniValidators.numOfJailed(), i + 1);
+        }
+
+        miniValidators.downtimeSlash(operators[totalLength - 1]);
+        (, bool lastJailed, uint256 lastJailUntil) =
+            miniValidators.getMiniValidatorBasicInfo(operators[totalLength - 1]);
+        assertFalse(lastJailed);
+        assertEq(lastJailUntil, 0);
+        assertEq(miniValidators.numOfJailed(), totalLength - 1);
+
+        vm.warp(block.timestamp + 10);
+        miniValidators.downtimeSlash(operators[0]);
+        (, bool stillJailed, uint256 extendedJailUntil) = miniValidators.getMiniValidatorBasicInfo(operators[0]);
+        assertTrue(stillJailed);
+        assertEq(extendedJailUntil, initialJailUntil + 10);
+        assertEq(miniValidators.numOfJailed(), totalLength - 1);
+        vm.stopPrank();
+    }
+
     function testNumOfMiniValidators() public {
         uint256 initNumOfMiniValidators = miniValidators.initNumOfMiniValidators();
         uint256 numUpdateStartBlock = miniValidators.numUpdateStartBlock();

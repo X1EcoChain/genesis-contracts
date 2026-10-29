@@ -1377,7 +1377,7 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
     function _jailMiniValidator(MiniValidator storage valInfo, uint256 jailUntil) internal {
         // keep the last eligible mini validator
         bool isLast = (numOfJailed >= _miniValidatorSet.length() - 1);
-        if (isLast) {
+        if (isLast && !valInfo.jailed) {
             // If staking channel is closed, then BC-fusion is finished and we should keep the last eligible mini validator here
             emit MiniValidatorEmptyJailed(valInfo.operatorAddress);
             return;
