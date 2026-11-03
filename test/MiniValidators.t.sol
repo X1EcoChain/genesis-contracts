@@ -54,6 +54,40 @@ contract MiniValidatorsTest is Deployer {
         vm.stopPrank();
     }
 
+    function testJailedValidatorExit() public {
+        (address[] memory operators,, uint256 totalLength) = miniValidators.getMiniValidators(0, 0);
+        address operator = operators[0];
+        StakeCreditMini credit = StakeCreditMini(payable(miniValidators.getMiniValidatorCreditContract(operator)));
+        uint256 shares = credit.balanceOf(operator);
+        uint256 balanceBefore = operator.balance;
+
+        vm.prank(SLASH_CONTRACT_ADDR);
+        miniValidators.downtimeSlash(operator);
+        assertEq(miniValidators.numOfJailed(), 1);
+
+        vm.prank(operator);
+        miniValidators.undelegate(operator, 10 ether);
+        assertTrue(miniValidators.isMiniValidatorLocked(operator));
+        assertEq(miniValidators.getMiniValidatorsCount(), totalLength - 1);
+        assertEq(miniValidators.numOfJailed(), 0);
+
+        vm.prank(SLASH_CONTRACT_ADDR);
+        miniValidators.downtimeSlash(operators[1]);
+        (, bool jailed,) = miniValidators.getMiniValidatorBasicInfo(operators[1]);
+        assertTrue(jailed);
+        assertEq(miniValidators.numOfJailed(), 1);
+
+        vm.prank(operator);
+        miniValidators.undelegate(operator, shares - 10 ether);
+        assertEq(credit.balanceOf(operator), 0);
+        assertEq(miniValidators.numOfJailed(), 1);
+
+        skip(miniValidators.unbondPeriod());
+        vm.prank(operator);
+        miniValidators.claim(operator, 0);
+        assertEq(operator.balance, balanceBefore + shares);
+    }
+
     function testNumOfMiniValidators() public {
         uint256 initNumOfMiniValidators = miniValidators.initNumOfMiniValidators();
         uint256 numUpdateStartBlock = miniValidators.numUpdateStartBlock();
@@ -243,6 +277,16 @@ contract MiniValidatorsTest is Deployer {
         vm.prank(miniValidator);
         vm.expectRevert(MiniValidators.MiniValidatorNotExisted.selector);
         miniValidators.delegate{ value: amount }(miniValidator, false);
+
+        // The remaining stake can still be withdrawn after the validator is locked.
+        vm.prank(miniValidator);
+        miniValidators.undelegate(miniValidator, 99_990 ether);
+        assertEq(miniValidators.numOfJailed(), 0);
+        skip(miniValidators.unbondPeriod());
+        vm.prank(miniValidator);
+        miniValidators.claim(miniValidator, 0);
+        assertEq(miniValidator.balance, balanceBefore + 100_000 ether);
+        assertEq(creditContract.balance, miniValidators.LOCK_AMOUNT());
     }
 
     function testWithdrawReward() public {
@@ -285,7 +329,12 @@ contract MiniValidatorsTest is Deployer {
         assertEq(stakeCreditMiniAddress.balance, 100_001 ether + reward);
         assertEq(reward, stakeCreditMini.totalReward());
 
-        // try to withdraw the reward
+        // Lock the validator by withdrawing its stake before claiming the reward.
+        vm.prank(miniValidator);
+        miniValidators.undelegate(miniValidator, 100_000 ether);
+        assertTrue(miniValidators.isMiniValidatorLocked(miniValidator));
+
+        // The accrued reward remains withdrawable after the lock.
         uint256 balanceBefore = address(miniValidator).balance;
         vm.prank(miniValidator);
         miniValidators.withdrawReward();

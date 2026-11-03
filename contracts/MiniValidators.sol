@@ -650,11 +650,12 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
     function undelegate(
         address operatorAddress,
         uint256 shares
-    ) external miniValidatorExist(operatorAddress) {
+    ) external {
         if (shares == 0) revert ZeroShares();
 
         address delegator = msg.sender;
         MiniValidator memory valInfo = _miniValidators[operatorAddress];
+        if (valInfo.creditContract == address(0)) revert MiniValidatorNotExisted();
 
         uint256 x1Amount = IStakeCreditMini(valInfo.creditContract).undelegate(delegator, shares);
         emit Undelegated(operatorAddress, delegator, shares, x1Amount);
@@ -734,7 +735,7 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
     /**
      * @dev Withdraw the X1 reward from the mini validator
      */
-    function withdrawReward() external miniValidatorExist(_dex410MsgSender()) {
+    function withdrawReward() external {
         address operatorAddress = _dex410MsgSender();
         MiniValidator storage valInfo = _miniValidators[operatorAddress];
         if (valInfo.operatorAddress != operatorAddress || valInfo.creditContract == address(0)) revert InvalidMiniValidator();
@@ -1354,6 +1355,7 @@ contract MiniValidators is SystemV2, Initializable, StorageGap {
         bool isInitialValidator = _initialMiniValidators.contains(operatorAddress);
         uint256 requiredDelegation = isInitialValidator ? INITIAL_STAKE_AMOUNT : minSelfDelegationX1;
         if (IStakeCreditMini(valInfo.creditContract).getPooledX1(operatorAddress) < requiredDelegation) {
+            if (valInfo.jailed) numOfJailed -= 1;
             valInfo.locked = true;
             valInfo.jailed = true;
             _miniValidatorSet.remove(operatorAddress);
