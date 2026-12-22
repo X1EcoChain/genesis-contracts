@@ -341,6 +341,7 @@ def testnet():
         "num_update_start_block": "10_000_000",
         "num_update_interval": "1_000_000",
         "num_update_increment": "5",
+        "max_num_of_minivalidators": "1_000",
     }
 
     validators_parameters = {
